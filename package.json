@@ -1,0 +1,26 @@
+{
+  "name": "mizan",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ميزان — Arabic-first, offline-first personal finance app",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "mobile": "npm run --workspace @mizan/mobile start",
+    "mobile:android": "npm run --workspace @mizan/mobile android",
+    "api": "npm run --workspace @mizan/api dev",
+    "typecheck": "npm run --workspaces --if-present typecheck",
+    "test": "npm run --workspaces --if-present test",
+    "lint": "npm run --workspaces --if-present lint",
+    "format": "prettier --write \"**/*.{ts,tsx,json,md}\" --ignore-path .prettierignore"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "typescript": "~5.9.3"
+  }
+}

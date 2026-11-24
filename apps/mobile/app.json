@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "ميزان",
+    "slug": "mizan",
+    "scheme": "mizan",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.mizan.finance"
+    },
+    "android": {
+      "package": "app.mizan.finance",
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": true,
+      "adaptiveIcon": {
+        "backgroundColor": "#0F6B5F",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      ["expo-sqlite", { "enableFTS": false }],
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0F6B5F",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 128,
+          "resizeMode": "contain"
+        }
+      ],
+      "expo-localization",
+      "expo-sharing",
+      "expo-document-picker"
+    ]
+  }
+}

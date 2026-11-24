@@ -1,0 +1,125 @@
+import { useMemo, useState } from "react";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { router } from "expo-router";
+import { Search } from "lucide-react-native";
+import { localISODate, formatArabicDate, periodForDate } from "@mizan/shared";
+import { useTheme } from "@/core/theme/ThemeProvider";
+import { radius, spacing } from "@/core/theme/tokens";
+import { t } from "@/core/i18n/strings";
+import { AppText } from "@/components/ui/AppText";
+import { TextField } from "@/components/ui/TextField";
+import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Loading } from "@/components/ui/Loading";
+import { TransactionRow } from "@/components/transactions/TransactionRow";
+import { useDbQuery } from "@/core/hooks/useDbQuery";
+import { useAppStore } from "@/store/appStore";
+import { getDb } from "@/db";
+import { listTransactions } from "@/db/repositories/transactions";
+import type { TransactionListItem } from "@/db/types";
+
+type Filter = "all" | "expense" | "income";
+
+export default function HistoryScreen() {
+  const { colors } = useTheme();
+  const settings = useAppStore((s) => s.settings);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+
+  const period = useMemo(() => periodForDate(localISODate(), settings.monthStartDay), [settings.monthStartDay]);
+
+  const { data, loading } = useDbQuery(async () => {
+    return listTransactions(getDb(), {
+      search: search.trim() || undefined,
+      types: filter === "all" ? undefined : [filter],
+      limit: 200,
+      order: "date_desc",
+    });
+  }, [search, filter]);
+
+  const grouped = useMemo(() => {
+    const items = data ?? [];
+    const map = new Map<string, TransactionListItem[]>();
+    for (const item of items) {
+      const arr = map.get(item.occurredOn) ?? [];
+      arr.push(item);
+      map.set(item.occurredOn, arr);
+    }
+    return [...map.entries()];
+  }, [data]);
+
+  return (
+    <View style={[styles.root, { backgroundColor: colors.bg }]}>
+      <View style={styles.header}>
+        <AppText variant="h1">{t.history.title}</AppText>
+        <TextField
+          value={search}
+          onChangeText={setSearch}
+          placeholder={t.history.searchPlaceholder}
+          style={{ backgroundColor: colors.surface }}
+        />
+        <View style={styles.filters}>
+          {([
+            ["all", t.common.all],
+            ["expense", t.transactions.expense],
+            ["income", t.transactions.income],
+          ] as const).map(([value, label]) => {
+            const active = filter === value;
+            return (
+              <Pressable
+                key={value}
+                onPress={() => setFilter(value)}
+                style={[
+                  styles.filterChip,
+                  { backgroundColor: active ? colors.primary : colors.surface, borderColor: active ? colors.primary : colors.border },
+                ]}
+              >
+                <AppText variant="label" style={{ color: active ? colors.onPrimary : colors.textSecondary }}>
+                  {label}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {loading && !data ? (
+        <Loading />
+      ) : (data ?? []).length === 0 ? (
+        <EmptyState
+          icon={<Search size={28} color={colors.primary} />}
+          title={search || filter !== "all" ? t.history.emptyFiltered : t.history.emptyTitle}
+          message={search || filter !== "all" ? t.history.emptyFilteredBody : t.history.emptyBody}
+        />
+      ) : (
+        <FlatList
+          data={grouped}
+          keyExtractor={([date]) => date}
+          contentContainerStyle={styles.list}
+          renderItem={({ item: [date, items] }) => (
+            <View style={styles.group}>
+              <AppText variant="label" color="textMuted" style={styles.dateLabel}>
+                {formatArabicDate(date)}
+              </AppText>
+              <Card padded={false} style={{ paddingHorizontal: spacing.xs }}>
+                {items.map((tx) => (
+                  <TransactionRow key={tx.id} item={tx} onPress={() => router.push(`/transaction/${tx.id}`)} />
+                ))}
+              </Card>
+            </View>
+          )}
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  header: { padding: spacing.lg, paddingTop: spacing.xxxl + spacing.lg, gap: spacing.md },
+  filters: { flexDirection: "row-reverse", gap: spacing.sm },
+  filterChip: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, borderWidth: 1 },
+  list: { padding: spacing.lg, paddingTop: 0, gap: spacing.lg, paddingBottom: spacing.huge },
+  group: { gap: spacing.sm },
+  dateLabel: { textAlign: "right", paddingHorizontal: spacing.xs },
+});
