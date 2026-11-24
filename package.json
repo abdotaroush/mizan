@@ -2,7 +2,7 @@
   "name": "mizan",
   "version": "0.1.0",
   "private": true,
-  "description": "Mizan (ميزان): Arabic-first personal expense tracker",
+  "description": "Mizan (\u0645\u064a\u0632\u0627\u0646): Arabic-first personal expense tracker",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -12,7 +12,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "doctor": "node scripts/doctor.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -26,5 +27,8 @@
     "typescript": "~5.9",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.1"
+  },
+  "engines": {
+    "node": "^22.13.0 || ^24.3.0 || >=26.0.0"
   }
 }

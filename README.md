@@ -17,25 +17,40 @@ Mobile-first and **local-first**: the phone's SQLite database is the source of t
 
 ## Setup (Zorin OS 18.1 / Ubuntu-based) — NOT yet verified on your machine
 
-All commands in this README were verified in a Linux sandbox (Node 22.23.5). The Android steps below could not be
-tested there (no Android SDK, emulator, or device), so treat them as the standard path, not a guarantee.
+Everything below was verified in a Linux sandbox (Node 22.23.5) except the Android steps: the sandbox has no Android SDK,
+emulator, or device, so those follow the standard path but are untested.
 
 1. System tools: `sudo apt update && sudo apt install -y git openjdk-17-jdk`
-2. Node.js 22 LTS. Install nvm following its README at https://github.com/nvm-sh/nvm (download and read the install
-   script before running it), then `nvm install 22`.
-3. Android: install Android Studio from https://developer.android.com/studio (it provides the SDK and emulator), then add
-   to `~/.bashrc`:
-   `export ANDROID_HOME=$HOME/Android/Sdk` and `export PATH=$PATH:$ANDROID_HOME/platform-tools`.
+2. **Node.js 22.13 or newer (22 LTS recommended).** Expo SDK 58 and React Native 0.88 refuse older versions, and the
+   `nodejs` package from apt is usually too old. Install nvm following its README at https://github.com/nvm-sh/nvm
+   (read the install script before running it), then `nvm install 22`.
+3. Android: install Android Studio from https://developer.android.com/studio, open it once so it downloads the SDK, then
+   add to `~/.bashrc`: `export ANDROID_HOME=$HOME/Android/Sdk` and `export PATH=$PATH:$ANDROID_HOME/platform-tools`.
    For a physical phone, enable Developer options, then USB debugging.
-4. Project:
+4. Linux file watchers (Metro crashes with `ENOSPC` otherwise):
+   `echo fs.inotify.max_user_watches=524288 | sudo tee -a /etc/sysctl.conf && sudo sysctl -p`
+5. Project:
    ```bash
    npm install
-   npm test            # all workspaces
-   npm run typecheck
-   npm run lint
+   npm run doctor      # checks Node, Android SDK, adb, devices, watchers, port 8081
+   npm test
    ```
-5. Run the API (binds to 127.0.0.1 only): `cp apps/api/.env.example apps/api/.env && npm run dev -w @mizan/api`
-6. Run the mobile app: `npm run android -w @mizan/mobile`
+6. API (binds to 127.0.0.1 only): `cp apps/api/.env.example apps/api/.env && npm run dev -w @mizan/api`
+7. Mobile app, from `apps/mobile`, with an emulator running or a phone connected over USB:
+   `npx expo start --android`
+
+## Troubleshooting
+
+| Symptom                                                | Cause and fix                                                                                                                                                                                                                     |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm install` fails with `EBADENGINE`                  | Node is too old. Use Node 22.13+ (step 2)                                                                                                                                                                                         |
+| "Project is incompatible with this version of Expo Go" | The Play Store Expo Go may be older than SDK 58. Use step 7 with an emulator or USB phone so the Expo CLI installs the matching Expo Go, or build a development build with `npx expo run:android` (needs the JDK and Android SDK) |
+| `ENOSPC: System limit for number of file watchers`     | Step 4                                                                                                                                                                                                                            |
+| `adb` not found / no devices                           | Step 3; run `adb devices` and accept the prompt on the phone                                                                                                                                                                      |
+| Phone cannot reach the dev server                      | Phone and computer must share a Wi-Fi network, or use USB so adb forwards the port                                                                                                                                                |
+| Port 8081 in use                                       | Stop the other Metro process or run `npx expo start --android --port 8082`                                                                                                                                                        |
+
+When reporting a problem, include the output of `npm run doctor` and the first error lines from the terminal.
 
 ## Quality gates
 
