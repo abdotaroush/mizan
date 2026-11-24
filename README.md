@@ -23,7 +23,18 @@ docs/       # Architecture, schema, API, decisions
 
 - Node.js >= 22 (tested with Node 26)
 - npm >= 10
-- For Android builds/devices: Android Studio / Android SDK + emulator or device (not required for unit tests)
+- For Android builds/devices: Android SDK + emulator or device (not required for unit tests)
+
+### Android SDK (user-level)
+
+If SDK is missing, install command line tools under `~/Android/Sdk`, then:
+
+```bash
+export ANDROID_HOME="$HOME/Android/Sdk"
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+sdkmanager --licenses
+sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+```
 
 ## Setup
 
