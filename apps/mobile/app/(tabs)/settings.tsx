@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ChevronLeft, Download, Moon, RotateCcw, Sun, Trash2, Upload } from "lucide-react-native";
+import { ChevronLeft, Download, FolderTree, RotateCcw, Trash2, Upload, WalletCards } from "lucide-react-native";
 import * as Sharing from "expo-sharing";
 import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
@@ -132,6 +133,8 @@ export default function SettingsScreen() {
 
         <Card style={styles.section}>
           <AppText variant="h3" style={styles.sectionTitle}>{t.settings.financial}</AppText>
+          <ActionRow icon={<WalletCards size={18} color={colors.primary} />} label={t.budget.title} hint={t.budget.totalHint} onPress={() => router.push("/budget/index")} />
+          <ActionRow icon={<FolderTree size={18} color={colors.primary} />} label={t.categories.title} hint={t.categories.expenses} onPress={() => router.push("/category/index")} />
           <AppText variant="label" color="textSecondary" style={{ marginBottom: spacing.sm }}>{t.settings.currency}</AppText>
           <View style={styles.chips}>
             {CURRENCIES.slice(0, 8).map((c) => {

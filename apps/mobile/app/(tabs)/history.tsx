@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { Search } from "lucide-react-native";
-import { localISODate, formatArabicDate, periodForDate } from "@mizan/shared";
+import { currentPeriod, formatArabicDate, localISODate } from "@mizan/shared";
 import { useTheme } from "@/core/theme/ThemeProvider";
 import { radius, spacing } from "@/core/theme/tokens";
 import { t } from "@/core/i18n/strings";
@@ -11,6 +11,7 @@ import { TextField } from "@/components/ui/TextField";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Loading } from "@/components/ui/Loading";
+import { AmountText } from "@/components/ui/AmountText";
 import { TransactionRow } from "@/components/transactions/TransactionRow";
 import { useDbQuery } from "@/core/hooks/useDbQuery";
 import { useAppStore } from "@/store/appStore";
@@ -19,23 +20,27 @@ import { listTransactions } from "@/db/repositories/transactions";
 import type { TransactionListItem } from "@/db/types";
 
 type Filter = "all" | "expense" | "income";
+type PeriodFilter = "thisMonth" | "all";
 
 export default function HistoryScreen() {
   const { colors } = useTheme();
   const settings = useAppStore((s) => s.settings);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("thisMonth");
 
-  const period = useMemo(() => periodForDate(localISODate(), settings.monthStartDay), [settings.monthStartDay]);
+  const period = useMemo(() => currentPeriod(localISODate(), settings.monthStartDay), [settings.monthStartDay]);
 
   const { data, loading } = useDbQuery(async () => {
     return listTransactions(getDb(), {
       search: search.trim() || undefined,
       types: filter === "all" ? undefined : [filter],
-      limit: 200,
+      from: periodFilter === "thisMonth" ? period.start : undefined,
+      to: periodFilter === "thisMonth" ? period.end : undefined,
+      limit: 300,
       order: "date_desc",
     });
-  }, [search, filter]);
+  }, [search, filter, periodFilter, period.start, period.end]);
 
   const grouped = useMemo(() => {
     const items = data ?? [];
@@ -46,6 +51,14 @@ export default function HistoryScreen() {
       map.set(item.occurredOn, arr);
     }
     return [...map.entries()];
+  }, [data]);
+
+  const visibleTotal = useMemo(() => {
+    return (data ?? []).reduce((sum, tx) => {
+      if (tx.type === "expense") return sum + tx.amountMinor;
+      if (tx.type === "refund") return sum - tx.amountMinor;
+      return sum;
+    }, 0);
   }, [data]);
 
   return (
@@ -66,20 +79,26 @@ export default function HistoryScreen() {
           ] as const).map(([value, label]) => {
             const active = filter === value;
             return (
-              <Pressable
-                key={value}
-                onPress={() => setFilter(value)}
-                style={[
-                  styles.filterChip,
-                  { backgroundColor: active ? colors.primary : colors.surface, borderColor: active ? colors.primary : colors.border },
-                ]}
-              >
-                <AppText variant="label" style={{ color: active ? colors.onPrimary : colors.textSecondary }}>
-                  {label}
-                </AppText>
+              <Pressable key={value} onPress={() => setFilter(value)} style={[styles.filterChip, { backgroundColor: active ? colors.primary : colors.surface, borderColor: active ? colors.primary : colors.border }]}>
+                <AppText variant="label" style={{ color: active ? colors.onPrimary : colors.textSecondary }}>{label}</AppText>
               </Pressable>
             );
           })}
+        </View>
+        <View style={styles.filters}>
+          {([
+            ["thisMonth", t.history.periodThisMonth],
+            ["all", t.history.periodAll],
+          ] as const).map(([value, label]) => {
+            const active = periodFilter === value;
+            return (
+              <Pressable key={value} onPress={() => setPeriodFilter(value)} style={[styles.filterChip, { backgroundColor: active ? colors.primarySoft : colors.surface, borderColor: active ? colors.primary : colors.border }]}>
+                <AppText variant="label" style={{ color: active ? colors.primary : colors.textSecondary }}>{label}</AppText>
+              </Pressable>
+            );
+          })}
+          <View style={{ flex: 1 }} />
+          <AmountText minor={Math.max(0, visibleTotal)} variant="amountSm" type="expense" />
         </View>
       </View>
 
