@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+.expo/
+*.log
+.env
+.env.*
+!.env.example
+# Android / native build output
+apps/mobile/android/
+apps/mobile/ios/
+*.keystore
+*.jks
