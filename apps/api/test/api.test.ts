@@ -75,3 +75,43 @@ describe("auth", () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe("transactions", () => {
+  const email = "tx@mizan.app";
+  const password = "StrongPass123";
+  let token = "";
+
+  it("registers and creates transaction", async () => {
+    const reg = await request(app).post("/api/v1/auth/register").send({ email, password });
+    expect(reg.status).toBe(201);
+    token = reg.body.tokens.accessToken;
+
+    const create = await request(app)
+      .post("/api/v1/transactions")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        id: "tx_1",
+        type: "expense",
+        amountMinor: 12500,
+        currency: "LYD",
+        accountId: "acc_default",
+        categoryId: "cat_food",
+        occurredOn: "2026-11-24",
+        note: "test",
+      });
+    expect(create.status).toBe(201);
+
+    const list = await request(app).get("/api/v1/transactions").set("Authorization", `Bearer ${token}`);
+    expect(list.status).toBe(200);
+    expect(list.body.data).toHaveLength(1);
+    expect(list.body.data[0].amountMinor).toBe(12500);
+  });
+
+  it("scopes transactions by user", async () => {
+    const reg2 = await request(app).post("/api/v1/auth/register").send({ email: "other@mizan.app", password });
+    const token2 = reg2.body.tokens.accessToken;
+    const list = await request(app).get("/api/v1/transactions").set("Authorization", `Bearer ${token2}`);
+    expect(list.status).toBe(200);
+    expect(list.body.data).toHaveLength(0);
+  });
+});

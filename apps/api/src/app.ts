@@ -9,6 +9,7 @@ import { errorHandler, notFoundHandler } from "./core/http.js";
 import type { DbClient } from "./core/db.js";
 import { healthRoutes } from "./modules/health/routes.js";
 import { authRoutes } from "./modules/auth/routes.js";
+import { transactionRoutes } from "./modules/transactions/routes.js";
 
 export interface BuildAppOptions {
   db: DbClient;
@@ -46,6 +47,7 @@ export function buildApp({ db, logger = createLogger() }: BuildAppOptions) {
   app.use("/api/v1/auth", authLimiter);
   app.use("/api/v1", healthRoutes());
   app.use("/api/v1", authRoutes(db));
+  app.use("/api/v1", transactionRoutes(db));
 
   app.use(notFoundHandler);
   app.use(errorHandler(logger));

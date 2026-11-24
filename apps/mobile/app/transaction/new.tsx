@@ -205,6 +205,22 @@ export default function NewTransactionScreen() {
             </View>
           </View>
 
+          {(accounts ?? []).length > 1 ? (
+            <View>
+              <AppText variant="label" color="textSecondary" style={styles.sectionLabel}>{t.transactions.account}</AppText>
+              <View style={styles.categoriesGrid}>
+                {(accounts ?? []).filter((a) => !a.isArchived).map((acc) => {
+                  const selected = acc.id === accountId;
+                  return (
+                    <Pressable key={acc.id} onPress={() => setAccountId(acc.id)} style={[styles.catChip, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primarySoft : colors.surface }]}>
+                      <AppText variant="caption" numberOfLines={1}>{acc.name}</AppText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+
           <Controller
             control={control}
             name="occurredOn"
