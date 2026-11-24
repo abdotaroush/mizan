@@ -36,6 +36,9 @@ Parts of Phase 3 (financial core) were pulled forward because they are pure logi
 | Two TypeScript versions             | Expo pins 6.0 for mobile; root and API use 5.9                                                                                               |
 | RTL                                 | Automatic only when the device language is Arabic. Forcing RTL is Phase 2                                                                    |
 | Shared package                      | Consumed as TypeScript source. The API's production build will need bundling (Phase 5)                                                       |
+| Expo Go and SDK 58                  | The store version of Expo Go may lag SDK 58 (released 2026-10-15). Unverified for the owner's phone; see README troubleshooting              |
+| Node requirement                    | SDK 58 needs Node 22.13+; enforced by `engines` and `engine-strict` in the repo                                                              |
+| Environment check                   | `npm run doctor` added; verified in the sandbox only (it correctly reports no Android SDK there)                                             |
 | Android package id                  | Placeholder `com.mizan.expenses` (A-002)                                                                                                     |
 
 ## Next milestone: Phase 2
