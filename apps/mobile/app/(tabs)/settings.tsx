@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ChevronLeft, Download, FolderTree, RotateCcw, Trash2, Upload, WalletCards } from "lucide-react-native";
 import * as Sharing from "expo-sharing";
 import * as DocumentPicker from "expo-document-picker";
-import { File, Paths } from "expo-file-system";
+import { Platform } from "react-native";
 import { CURRENCIES, getCurrency } from "@mizan/shared";
 import { useTheme } from "@/core/theme/ThemeProvider";
 import { radius, spacing } from "@/core/theme/tokens";
@@ -31,17 +31,32 @@ export default function SettingsScreen() {
     notifyDataChanged();
   };
 
+  const saveFile = async (name: string, content: string, mimeType: string) => {
+    if (Platform.OS === "web") {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(url);
+      return;
+    }
+    const { File, Paths } = await import("expo-file-system");
+    const file = new File(Paths.cache, name);
+    file.create({ overwrite: true });
+    await file.write(content);
+    if (await Sharing.isAvailableAsync()) {
+      await Sharing.shareAsync(file.uri, { mimeType, dialogTitle: name });
+    } else {
+      Alert.alert(t.common.done, file.uri);
+    }
+  };
+
   const onExportCsv = async () => {
     try {
       const csv = await exportTransactionsCsv(getDb());
-      const file = new File(Paths.cache, `mizan-transactions-${Date.now()}.csv`);
-      file.create({ overwrite: true });
-      await file.write(csv);
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(file.uri, { mimeType: "text/csv", dialogTitle: t.settings.exportCsv });
-      } else {
-        Alert.alert(t.common.done, file.uri);
-      }
+      await saveFile(`mizan-transactions-${Date.now()}.csv`, csv, "text/csv;charset=utf-8");
     } catch (e) {
       Alert.alert(t.common.error, e instanceof Error ? e.message : t.errors.generic);
     }
@@ -50,15 +65,7 @@ export default function SettingsScreen() {
   const onBackup = async () => {
     try {
       const backup = await exportBackup(getDb());
-      const content = serializeBackup(backup);
-      const file = new File(Paths.cache, `mizan-backup-${Date.now()}.json`);
-      file.create({ overwrite: true });
-      await file.write(content);
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(file.uri, { mimeType: "application/json", dialogTitle: t.settings.backup });
-      } else {
-        Alert.alert(t.common.done, file.uri);
-      }
+      await saveFile(`mizan-backup-${Date.now()}.json`, serializeBackup(backup), "application/json");
     } catch (e) {
       Alert.alert(t.common.error, e instanceof Error ? e.message : t.errors.generic);
     }
@@ -66,7 +73,7 @@ export default function SettingsScreen() {
 
   const onRestore = async () => {
     try {
-      const result = await DocumentPicker.getDocumentAsync({ type: "application/json", copyToCacheDirectory: true });
+      const result = await DocumentPicker.getDocumentAsync({ type: ["application/json", "*/*"], copyToCacheDirectory: true });
       if (result.canceled) return;
       const asset = result.assets[0];
       if (!asset) return;
@@ -77,10 +84,16 @@ export default function SettingsScreen() {
           style: "destructive",
           onPress: async () => {
             try {
-              const file = new File(asset.uri);
-              const text = await file.text();
+              let text = "";
+              if (Platform.OS === "web") {
+                const res = await fetch(asset.uri);
+                text = await res.text();
+              } else {
+                const { File } = await import("expo-file-system");
+                text = await new File(asset.uri).text();
+              }
               await restoreBackup(getDb(), JSON.parse(text));
-              const next = await updateSettings(getDb(), {}); // reload
+              const next = await updateSettings(getDb(), {});
               setSettings(next);
               notifyDataChanged();
               Alert.alert(t.common.done, t.settings.restoreDone);

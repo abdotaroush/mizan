@@ -26,14 +26,15 @@ import { t } from "@/core/i18n/strings";
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 // Mizan is Arabic-first and RTL-native. Force RTL before first render.
-if (!I18nManager.isRTL) {
+if (Platform.OS === "web") {
+  const doc = (globalThis as unknown as { document?: { dir?: string; documentElement?: { dir?: string } } }).document;
+  if (doc) {
+    doc.dir = "rtl";
+    if (doc.documentElement) doc.documentElement.dir = "rtl";
+  }
+} else if (!I18nManager.isRTL) {
   I18nManager.allowRTL(true);
   I18nManager.forceRTL(true);
-  // On native, RTL direction is applied on next launch; on web it applies immediately.
-  if (Platform.OS === "web") {
-    const doc = (globalThis as unknown as { document?: { dir?: string } }).document;
-    if (doc) doc.dir = "rtl";
-  }
 }
 
 function BootGate({ children }: { children: React.ReactNode }) {
