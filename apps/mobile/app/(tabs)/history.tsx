@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { Search } from "lucide-react-native";
 import { currentPeriod, formatArabicDate, localISODate } from "@mizan/shared";
@@ -24,6 +24,8 @@ type PeriodFilter = "thisMonth" | "all";
 
 export default function HistoryScreen() {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const wide = width >= 768;
   const settings = useAppStore((s) => s.settings);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -63,7 +65,7 @@ export default function HistoryScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
-      <View style={styles.header}>
+      <View style={[styles.header, wide && styles.wideContent]}>
         <AppText variant="h1">{t.history.title}</AppText>
         <TextField
           value={search}
@@ -114,7 +116,7 @@ export default function HistoryScreen() {
         <FlatList
           data={grouped}
           keyExtractor={([date]) => date}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, wide && styles.wideContent]}
           renderItem={({ item: [date, items] }) => (
             <View style={styles.group}>
               <AppText variant="label" color="textMuted" style={styles.dateLabel}>
@@ -136,9 +138,10 @@ export default function HistoryScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { padding: spacing.lg, paddingTop: spacing.xxxl + spacing.lg, gap: spacing.md },
-  filters: { flexDirection: "row-reverse", gap: spacing.sm },
+  filters: { flexDirection: "row-reverse", gap: spacing.sm, flexWrap: "wrap", alignItems: "center" },
   filterChip: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, borderWidth: 1 },
   list: { padding: spacing.lg, paddingTop: 0, gap: spacing.lg, paddingBottom: spacing.huge },
+  wideContent: { maxWidth: 760, width: "100%", alignSelf: "center" },
   group: { gap: spacing.sm },
   dateLabel: { textAlign: "right", paddingHorizontal: spacing.xs },
 });

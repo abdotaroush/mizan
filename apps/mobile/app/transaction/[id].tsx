@@ -1,4 +1,4 @@
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowRight, Pencil, Trash2 } from "lucide-react-native";
@@ -22,6 +22,8 @@ import { Pressable } from "react-native";
 export default function TransactionDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const wide = width >= 768;
   const txId = typeof id === "string" ? id : "";
 
   const { data: tx, loading, error, refetch } = useDbQuery(async () => getTransaction(getDb(), txId), [txId]);
@@ -62,7 +64,7 @@ export default function TransactionDetailScreen() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, wide && styles.wideContent]}>
         <View style={styles.hero}>
           <CategoryIcon icon={tx.categoryIcon ?? "ellipsis"} color={tx.categoryColor ?? colors.textMuted} size={64} />
           <AmountText
@@ -100,6 +102,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: 1 },
   iconBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   content: { padding: spacing.lg, gap: spacing.xl },
+  wideContent: { maxWidth: 760, width: "100%", alignSelf: "center" },
   hero: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.lg },
   details: { padding: 0, overflow: "hidden" },
   detailRow: { flexDirection: "row-reverse", justifyContent: "space-between", padding: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, gap: spacing.md },

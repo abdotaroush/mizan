@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ChevronLeft, Download, FolderTree, RotateCcw, Trash2, Upload, WalletCards } from "lucide-react-native";
@@ -21,6 +21,8 @@ import { resetAllData } from "@/db/maintenance";
 
 export default function SettingsScreen() {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const wide = width >= 768;
   const settings = useAppStore((s) => s.settings);
   const setSettings = useAppStore((s) => s.setSettings);
   const [name, setName] = useState(settings.displayName ?? "");
@@ -130,7 +132,7 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]} edges={["top"]}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, wide && styles.wideContent]}>
         <AppText variant="h1">{t.settings.title}</AppText>
 
         <Card style={styles.section}>
@@ -227,6 +229,7 @@ function ActionRow({ icon, label, hint, onPress, danger }: { icon: React.ReactNo
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { padding: spacing.lg, paddingTop: spacing.xxxl, gap: spacing.lg, paddingBottom: spacing.huge },
+  wideContent: { maxWidth: 760, width: "100%", alignSelf: "center" },
   section: { gap: spacing.sm },
   sectionTitle: { marginBottom: spacing.sm },
   chips: { flexDirection: "row-reverse", flexWrap: "wrap", gap: spacing.sm },

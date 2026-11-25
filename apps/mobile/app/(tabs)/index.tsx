@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Loading } from "@/components/ui/Loading";
 import { TransactionRow } from "@/components/transactions/TransactionRow";
 import { useDbQuery } from "@/core/hooks/useDbQuery";
+import { useResponsive } from "@/core/hooks/useResponsive";
 import { useAppStore } from "@/store/appStore";
 import { getDb } from "@/db";
 import { periodTotals, categoryBreakdown, totalBalance } from "@/db/repositories/reports";
@@ -22,6 +23,7 @@ import { listTransactions } from "@/db/repositories/transactions";
 
 export default function DashboardScreen() {
   const { colors } = useTheme();
+  const { isCompact, isTablet } = useResponsive();
   const settings = useAppStore((s) => s.settings);
   const today = localISODate();
   const period = useMemo(() => currentPeriod(today, settings.monthStartDay), [today, settings.monthStartDay]);
@@ -70,7 +72,7 @@ export default function DashboardScreen() {
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, isTablet && styles.contentTablet]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={onRefresh} tintColor={colors.primary} />}
       >
@@ -88,17 +90,17 @@ export default function DashboardScreen() {
             {t.dashboard.spent}
           </AppText>
           <AmountText minor={netExpense} variant="amountXl" type="expense" />
-          <View style={styles.heroRow}>
+          <View style={[styles.heroRow, isCompact && styles.heroRowCompact]}>
             <View style={styles.heroStat}>
               <AppText variant="caption" color="textMuted">{t.dashboard.income}</AppText>
               <AmountText minor={income} variant="amountSm" type="income" />
             </View>
-            <View style={[styles.heroDivider, { backgroundColor: colors.border }]} />
+            {!isCompact ? <View style={[styles.heroDivider, { backgroundColor: colors.border }]} /> : null}
             <View style={styles.heroStat}>
               <AppText variant="caption" color="textMuted">{t.dashboard.balance}</AppText>
               <AmountText minor={Math.abs(balance)} variant="amountSm" type={balance >= 0 ? "income" : "expense"} />
             </View>
-            <View style={[styles.heroDivider, { backgroundColor: colors.border }]} />
+            {!isCompact ? <View style={[styles.heroDivider, { backgroundColor: colors.border }]} /> : null}
             <View style={styles.heroStat}>
               <AppText variant="caption" color="textMuted">{t.dashboard.dailyAverage}</AppText>
               <AmountText minor={avgDaily} variant="amountSm" type="neutral" />
@@ -220,10 +222,12 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { padding: spacing.lg, paddingTop: spacing.xxxl + spacing.lg, gap: spacing.lg, paddingBottom: 100 },
+  contentTablet: { maxWidth: 760, width: "100%", alignSelf: "center" },
   header: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" },
   heroCard: { gap: spacing.sm },
   heroRow: { flexDirection: "row-reverse", marginTop: spacing.md, alignItems: "center" },
-  heroStat: { flex: 1, alignItems: "center", gap: 2 },
+  heroRowCompact: { flexWrap: "wrap", gap: spacing.md, justifyContent: "space-around" },
+  heroStat: { flex: 1, minWidth: 90, alignItems: "center", gap: 2 },
   heroDivider: { width: 1, height: 32 },
   comparison: { flexDirection: "row-reverse", alignSelf: "flex-end", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.pill, marginTop: spacing.sm },
   budgetHeader: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", marginBottom: spacing.sm },
@@ -232,7 +236,7 @@ const styles = StyleSheet.create({
   budgetRow: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", marginTop: spacing.sm },
   setBudgetBtn: { paddingVertical: spacing.sm },
   catRow: { flexDirection: "row-reverse", alignItems: "center", padding: spacing.md, gap: spacing.md },
-  catInfo: { width: 90, alignItems: "flex-end", gap: 2 },
+  catInfo: { minWidth: 72, maxWidth: 110, flexShrink: 1, alignItems: "flex-end", gap: 2 },
   catBarWrap: { flex: 1 },
   catBarTrack: { height: 6, borderRadius: 3, overflow: "hidden" },
   catBarFill: { height: "100%", borderRadius: 3 },

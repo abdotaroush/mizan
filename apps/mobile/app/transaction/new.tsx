@@ -20,6 +20,7 @@ import { listCategories } from "@/db/repositories/categories";
 import { listAccounts } from "@/db/repositories/accounts";
 import { createTransaction, getTransaction, updateTransaction } from "@/db/repositories/transactions";
 import { useDbQuery } from "@/core/hooks/useDbQuery";
+import { useResponsive } from "@/core/hooks/useResponsive";
 
 const formSchema = z.object({
   amount: z.string().min(1, t.transactions.invalidAmount),
@@ -31,6 +32,10 @@ type FormValues = z.infer<typeof formSchema>;
 
 export default function NewTransactionScreen() {
   const { colors } = useTheme();
+  const { gridColumns, width } = useResponsive();
+  const tileGap = spacing.sm;
+  const horizontalPadding = spacing.lg * 2;
+  const tileWidth = Math.floor((width - horizontalPadding - tileGap * (gridColumns - 1)) / gridColumns);
   const params = useLocalSearchParams<{ type?: string; id?: string }>();
   const editId = typeof params.id === "string" ? params.id : undefined;
   const [type, setType] = useState<"expense" | "income">(
@@ -192,7 +197,7 @@ export default function NewTransactionScreen() {
                   <Pressable
                     key={cat.id}
                     onPress={() => setCategoryId(cat.id)}
-                    style={[styles.catChip, { borderColor: selected ? cat.color : colors.border, backgroundColor: selected ? `${cat.color}14` : colors.surface }]}
+                    style={[styles.catChip, { width: tileWidth, borderColor: selected ? cat.color : colors.border, backgroundColor: selected ? `${cat.color}14` : colors.surface }]}
                   >
                     <CategoryIcon icon={cat.icon} color={cat.color} size={34} />
                     <AppText variant="caption" numberOfLines={1} style={{ color: selected ? colors.text : colors.textSecondary }}>
@@ -212,7 +217,7 @@ export default function NewTransactionScreen() {
                 {(accounts ?? []).filter((a) => !a.isArchived).map((acc) => {
                   const selected = acc.id === accountId;
                   return (
-                    <Pressable key={acc.id} onPress={() => setAccountId(acc.id)} style={[styles.catChip, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primarySoft : colors.surface }]}>
+                    <Pressable key={acc.id} onPress={() => setAccountId(acc.id)} style={[styles.catChip, { width: tileWidth, borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primarySoft : colors.surface }]}>
                       <AppText variant="caption" numberOfLines={1}>{acc.name}</AppText>
                     </Pressable>
                   );
@@ -283,6 +288,6 @@ const styles = StyleSheet.create({
   amountInput: { flex: 1, width: "100%", textAlign: "center", fontSize: 34, fontFamily: typography.amountXl.fontFamily, paddingHorizontal: spacing.lg },
   sectionLabel: { marginBottom: spacing.sm, textAlign: "right" },
   categoriesGrid: { flexDirection: "row-reverse", flexWrap: "wrap", gap: spacing.sm },
-  catChip: { width: "23%", minWidth: 72, alignItems: "center", paddingVertical: spacing.md, paddingHorizontal: spacing.xs, borderWidth: 1, borderRadius: radius.md, gap: spacing.xs },
+  catChip: { minWidth: 72, alignItems: "center", paddingVertical: spacing.md, paddingHorizontal: spacing.xs, borderWidth: 1, borderRadius: radius.md, gap: spacing.xs },
   check: { position: "absolute", top: 6, left: 6, width: 18, height: 18, borderRadius: 9, alignItems: "center", justifyContent: "center" },
 });

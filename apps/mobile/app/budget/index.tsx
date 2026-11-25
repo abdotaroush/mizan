@@ -15,6 +15,7 @@ import { Loading } from "@/components/ui/Loading";
 import { AmountText } from "@/components/ui/AmountText";
 import { CategoryIcon } from "@/components/categories/CategoryIcon";
 import { useDbQuery } from "@/core/hooks/useDbQuery";
+import { useResponsive } from "@/core/hooks/useResponsive";
 import { useAppStore, notifyDataChanged } from "@/store/appStore";
 import { getDb } from "@/db";
 import { getBudgetOverview, upsertBudget } from "@/db/repositories/budgets";
@@ -22,6 +23,9 @@ import { listCategories } from "@/db/repositories/categories";
 
 export default function BudgetScreen() {
   const { colors } = useTheme();
+  const { gridColumns, width } = useResponsive();
+  const tileGap = spacing.sm;
+  const tileWidth = Math.floor((width - spacing.lg * 2 - spacing.lg * 2 - tileGap * (gridColumns - 1)) / gridColumns);
   const settings = useAppStore((s) => s.settings);
   const currency = getCurrency(settings.currency);
   const period = useMemo(() => currentPeriod(localISODate(), settings.monthStartDay), [settings.monthStartDay]);
@@ -92,7 +96,7 @@ export default function BudgetScreen() {
         <AppText variant="h3">{t.budget.title}</AppText>
         <View style={{ width: 36 }} />
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, width >= 768 && styles.wideContent]}>
         <Card style={{ gap: spacing.md }}>
           <AppText variant="h3">{t.budget.total}</AppText>
           <AppText variant="bodySm" color="textSecondary">{t.budget.totalHint}</AppText>
@@ -116,7 +120,7 @@ export default function BudgetScreen() {
             {categories.map((cat) => {
               const selected = selectedCategoryId === cat.id;
               return (
-                <Pressable key={cat.id} onPress={() => setSelectedCategoryId(cat.id)} style={[styles.catPick, { borderColor: selected ? cat.color : colors.border, backgroundColor: selected ? `${cat.color}12` : colors.surface }]}>
+                <Pressable key={cat.id} onPress={() => setSelectedCategoryId(cat.id)} style={[styles.catPick, { width: tileWidth, borderColor: selected ? cat.color : colors.border, backgroundColor: selected ? `${cat.color}12` : colors.surface }]}>
                   <CategoryIcon icon={cat.icon} color={cat.color} size={30} />
                   <AppText variant="caption" numberOfLines={1}>{cat.nameAr}</AppText>
                 </Pressable>
@@ -157,9 +161,10 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: 1 },
   iconBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.huge },
+  wideContent: { maxWidth: 760, width: "100%", alignSelf: "center" },
   progressTrack: { height: 8, borderRadius: 4, overflow: "hidden" },
   progressFill: { height: "100%", borderRadius: 4 },
   row: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" },
   catPickGrid: { flexDirection: "row-reverse", flexWrap: "wrap", gap: spacing.sm },
-  catPick: { width: "23%", minWidth: 72, alignItems: "center", paddingVertical: spacing.sm, paddingHorizontal: spacing.xs, borderWidth: 1, borderRadius: radius.md, gap: 4 },
+  catPick: { minWidth: 68, alignItems: "center", paddingVertical: spacing.sm, paddingHorizontal: spacing.xs, borderWidth: 1, borderRadius: radius.md, gap: 4 },
 });

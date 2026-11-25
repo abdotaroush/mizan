@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowRight, Plus } from "lucide-react-native";
 import { router } from "expo-router";
@@ -20,6 +20,8 @@ import { CATEGORY_COLORS, CATEGORY_ICONS } from "@mizan/shared";
 
 export default function CategoriesScreen() {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const wide = width >= 768;
   const [kind, setKind] = useState<"expense" | "income">("expense");
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -77,7 +79,7 @@ export default function CategoriesScreen() {
         <AppText variant="h3">{t.categories.title}</AppText>
         <View style={{ width: 36 }} />
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, wide && styles.wideContent]}>
         <View style={[styles.segment, { backgroundColor: colors.surfaceMuted }]}>
           {(["expense", "income"] as const).map((v) => {
             const active = kind === v;
@@ -131,6 +133,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: 1 },
   iconBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   content: { padding: spacing.lg, gap: spacing.lg },
+  wideContent: { maxWidth: 760, width: "100%", alignSelf: "center" },
   segment: { flexDirection: "row-reverse", borderRadius: radius.md, padding: 4 },
   segmentBtn: { flex: 1, paddingVertical: spacing.md, alignItems: "center", borderRadius: radius.sm },
   row: { flexDirection: "row-reverse", alignItems: "center", padding: spacing.lg, gap: spacing.md },

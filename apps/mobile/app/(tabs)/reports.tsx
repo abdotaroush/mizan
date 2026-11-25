@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { currentPeriod, lastPeriodKeys, periodForKey, formatArabicMonth, localISODate } from "@mizan/shared";
 import { useTheme } from "@/core/theme/ThemeProvider";
@@ -18,6 +18,8 @@ import { BarChart3 } from "lucide-react-native";
 
 export default function ReportsScreen() {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const wide = width >= 768;
   const settings = useAppStore((s) => s.settings);
   const today = localISODate();
   const basePeriod = useMemo(() => currentPeriod(today, settings.monthStartDay), [today, settings.monthStartDay]);
@@ -44,7 +46,7 @@ export default function ReportsScreen() {
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]} edges={["top"]}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, wide && styles.wideContent]}>
         <AppText variant="h1">{t.reports.title}</AppText>
         <AppText variant="bodySm" color="textMuted">{formatArabicMonth(period.key)}</AppText>
 
@@ -132,6 +134,7 @@ function LegendDot({ color, label }: { color: string; label: string }) {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { padding: spacing.lg, paddingTop: spacing.xxxl, gap: spacing.lg, paddingBottom: spacing.huge },
+  wideContent: { maxWidth: 760, width: "100%", alignSelf: "center" },
   statsRow: { flexDirection: "row-reverse", gap: spacing.md },
   statCard: { flex: 1, gap: spacing.xs },
   trendChart: { flexDirection: "row-reverse", alignItems: "flex-end", justifyContent: "space-between", height: 150, gap: 4 },

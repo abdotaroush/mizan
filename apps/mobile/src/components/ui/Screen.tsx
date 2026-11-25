@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import { ScrollView, StyleSheet, View, useWindowDimensions, type ViewStyle } from "react-native";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { useTheme } from "@/core/theme/ThemeProvider";
 import { spacing } from "@/core/theme/tokens";
@@ -23,8 +23,10 @@ export function Screen({
   header,
 }: Props) {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const maxWidth = width >= 768 ? 760 : undefined;
   const content = (
-    <View style={[padded && styles.padded, contentStyle]}>
+    <View style={[padded && styles.padded, maxWidth ? { maxWidth, width: "100%", alignSelf: "center" } : null, contentStyle]}>
       {children}
     </View>
   );
