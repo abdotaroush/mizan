@@ -116,6 +116,10 @@ describe('formatAmount', () => {
     expect(formatAmount(1234567890, 'LYD')).toBe('1,234,567.890');
     expect(formatAmount(-1500, 'USD')).toBe('-15.00');
   });
+  it('can omit thousands grouping (used by CSV export)', () => {
+    expect(formatAmount(1234567890, 'LYD', { grouping: false })).toBe('1234567.890');
+    expect(formatAmount(500, 'JPY', { grouping: false })).toBe('500');
+  });
   it('supports Arabic digits and units', () => {
     expect(formatAmount(1234500, 'LYD', { digits: 'arab' })).toBe('١٬٢٣٤٫٥٠٠');
     expect(formatAmount(12500, 'LYD', { unit: 'code' })).toBe('12.500 LYD');

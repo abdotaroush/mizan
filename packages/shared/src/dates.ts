@@ -111,6 +111,26 @@ export function getPreviousPeriod(date: LocalDate, startDay = 1): Period {
   return getBudgetPeriod(formatLocalDate(dayBeforeStart), startDay);
 }
 
+export function addDays(date: LocalDate, dayCount: number): LocalDate {
+  const { year, month, day } = parseLocalDate(date);
+  const shifted = new Date(Date.UTC(year, month - 1, day + dayCount));
+  return formatLocalDate({
+    year: shifted.getUTCFullYear(),
+    month: shifted.getUTCMonth() + 1,
+    day: shifted.getUTCDate(),
+  });
+}
+
+export function dayOfWeek(date: LocalDate): number {
+  const { year, month, day } = parseLocalDate(date);
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+}
+
+export function startOfWeek(date: LocalDate, weekStartsOn = 6): LocalDate {
+  const daysSinceWeekStart = (dayOfWeek(date) - weekStartsOn + 7) % 7;
+  return addDays(date, -daysSinceWeekStart);
+}
+
 export function daysInPeriod(period: Period): number {
   return daysBetween(period.start, period.endExclusive);
 }

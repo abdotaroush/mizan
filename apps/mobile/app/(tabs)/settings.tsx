@@ -1,0 +1,294 @@
+import { getCurrency, localDateFromDate } from '@mizan/shared';
+import { useQueryClient } from '@tanstack/react-query';
+import Constants from 'expo-constants';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { AppText } from '../../src/components/AppText';
+import { Button, SegmentedControl } from '../../src/components/Controls';
+import { Icon } from '../../src/components/Icon';
+import type { IconName } from '../../src/components/Icon';
+import { Card, Screen, SectionTitle } from '../../src/components/Layout';
+import { buildTransactionsCsv } from '../../src/data/services/csv';
+import type { DataLayer } from '../../src/data';
+import type { DigitStyle, ThemePreference, TransactionListItem } from '../../src/data/types';
+import { useRefreshAll } from '../../src/hooks/useAppQuery';
+import { describeError } from '../../src/logic/errorMessages';
+import { toDigitStyle } from '../../src/logic/labels';
+import { isRtl } from '../../src/platform';
+import { pickTextFile, shareTextFile } from '../../src/platformFiles';
+import { useApp } from '../../src/providers/AppProvider';
+import { useTheme } from '../../src/theme/ThemeProvider';
+import { radius, spacing } from '../../src/theme/tokens';
+
+const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
+  { value: 'system', label: 'النظام' },
+  { value: 'light', label: 'فاتح' },
+  { value: 'dark', label: 'داكن' },
+];
+const DIGIT_OPTIONS: { value: DigitStyle; label: string }[] = [
+  { value: 'latn', label: '123' },
+  { value: 'arab', label: '١٢٣' },
+];
+const EXPORT_PAGE_SIZE = 1000;
+
+export default function SettingsScreen() {
+  const router = useRouter();
+  const { data, settings, updateSettings, reloadSettings } = useApp();
+  const queryClient = useQueryClient();
+  const refreshAll = useRefreshAll();
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function run(label: string, work: () => Promise<void>) {
+    setBusy(label);
+    try {
+      await work();
+    } catch (caught) {
+      Alert.alert('تعذر إتمام العملية', describeError(caught));
+    }
+    setBusy(null);
+  }
+
+  const exportCsv = () =>
+    run('csv', async () => {
+      const items = await loadAllTransactions(data);
+      if (items.length === 0) {
+        Alert.alert('لا توجد بيانات', 'لا توجد معاملات لتصديرها.');
+        return;
+      }
+      await shareTextFile(
+        `mizan-transactions-${localDateFromDate(new Date())}.csv`,
+        buildTransactionsCsv(items),
+        'text/csv',
+      );
+    });
+
+  const exportBackup = () =>
+    run('backup', async () => {
+      const backup = await data.backup.exportBackup();
+      await shareTextFile(
+        `mizan-backup-${localDateFromDate(new Date())}.json`,
+        JSON.stringify(backup),
+        'application/json',
+      );
+    });
+
+  function restore() {
+    Alert.alert(
+      'استعادة نسخة احتياطية',
+      'سيتم استبدال كل بياناتك الحالية بمحتوى الملف. هل تريد المتابعة؟',
+      [
+        { text: 'إلغاء', style: 'cancel' },
+        {
+          text: 'اختيار ملف',
+          style: 'destructive',
+          onPress: () =>
+            run('restore', async () => {
+              const text = await pickTextFile();
+              if (text === null) return;
+              const summary = await data.backup.restoreBackup(text);
+              await reloadSettings();
+              await refreshAll();
+              Alert.alert(
+                'تمت الاستعادة',
+                `${summary.transactions} معاملة و${summary.accounts} حساب.`,
+              );
+            }),
+        },
+      ],
+    );
+  }
+
+  function resetAll() {
+    Alert.alert(
+      'حذف كل البيانات',
+      'سيتم حذف كل المعاملات والحسابات والتصنيفات نهائيًا من هذا الجهاز.',
+      [
+        { text: 'إلغاء', style: 'cancel' },
+        {
+          text: 'متابعة',
+          style: 'destructive',
+          onPress: () =>
+            Alert.alert('تأكيد أخير', 'لا يمكن التراجع عن هذا الإجراء. هل أنت متأكد؟', [
+              { text: 'إلغاء', style: 'cancel' },
+              {
+                text: 'احذف كل شيء',
+                style: 'destructive',
+                onPress: () =>
+                  run('reset', async () => {
+                    await data.backup.resetAllData();
+                    queryClient.clear();
+                    await reloadSettings();
+                  }),
+              },
+            ]),
+        },
+      ],
+    );
+  }
+
+  return (
+    <Screen title="الإعدادات">
+      <Card>
+        <SectionTitle title="المظهر" />
+        <SegmentedControl
+          options={THEME_OPTIONS}
+          value={settings.theme}
+          onChange={(theme) => updateSettings({ theme })}
+        />
+        <AppText variant="label" tone="muted">
+          شكل الأرقام
+        </AppText>
+        <SegmentedControl
+          options={DIGIT_OPTIONS}
+          value={settings.digits}
+          onChange={(digits) => updateSettings({ digits })}
+        />
+      </Card>
+
+      <Card>
+        <SectionTitle title="المالية" />
+        <View style={styles.between}>
+          <AppText>العملة</AppText>
+          <AppText weight="semibold">{`${getCurrency(settings.mainCurrency).nameAr} (${settings.mainCurrency})`}</AppText>
+        </View>
+        <AppText variant="caption" tone="muted">
+          لتغيير العملة احذف كل البيانات وأعد الإعداد من البداية.
+        </AppText>
+        <View style={styles.between}>
+          <AppText>يوم بداية الشهر المالي</AppText>
+          <View style={styles.stepper}>
+            <StepButton
+              label="−"
+              onPress={() =>
+                updateSettings({ budgetStartDay: Math.max(1, settings.budgetStartDay - 1) })
+              }
+            />
+            <AppText weight="bold" style={styles.stepValue}>
+              {toDigitStyle(String(settings.budgetStartDay), settings.digits)}
+            </AppText>
+            <StepButton
+              label="+"
+              onPress={() =>
+                updateSettings({ budgetStartDay: Math.min(31, settings.budgetStartDay + 1) })
+              }
+            />
+          </View>
+        </View>
+        <LinkRow icon="wallet-outline" label="الحسابات" onPress={() => router.push('/accounts')} />
+        <LinkRow
+          icon="pricetags-outline"
+          label="التصنيفات"
+          onPress={() => router.push('/categories')}
+        />
+      </Card>
+
+      <Card>
+        <SectionTitle title="بياناتك" />
+        <Button
+          label="تصدير المعاملات (CSV)"
+          icon="download-outline"
+          variant="secondary"
+          onPress={exportCsv}
+          loading={busy === 'csv'}
+        />
+        <Button
+          label="نسخة احتياطية (JSON)"
+          icon="cloud-upload-outline"
+          variant="secondary"
+          onPress={exportBackup}
+          loading={busy === 'backup'}
+        />
+        <Button
+          label="استعادة نسخة احتياطية"
+          icon="cloud-download-outline"
+          variant="secondary"
+          onPress={restore}
+          loading={busy === 'restore'}
+        />
+        <AppText variant="caption" tone="muted">
+          بياناتك محفوظة على هذا الجهاز فقط. احتفظ بنسخة احتياطية في مكان آمن، فالنسخة غير مشفّرة.
+        </AppText>
+      </Card>
+
+      <Card>
+        <SectionTitle title="منطقة الخطر" />
+        <Button
+          label="حذف كل البيانات"
+          icon="trash-outline"
+          variant="danger"
+          onPress={resetAll}
+          loading={busy === 'reset'}
+        />
+      </Card>
+
+      <AppText variant="caption" tone="muted" style={styles.center}>
+        {`ميزان · الإصدار ${Constants.expoConfig?.version ?? ''}`}
+      </AppText>
+    </Screen>
+  );
+}
+
+function LinkRow({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={styles.link}
+    >
+      <Icon name={icon} color={colors.primary} />
+      <AppText style={styles.linkLabel}>{label}</AppText>
+      <Icon
+        name={isRtl() ? 'chevron-back' : 'chevron-forward'}
+        color={colors.textMuted}
+        size={20}
+      />
+    </Pressable>
+  );
+}
+
+function StepButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label === '+' ? 'زيادة' : 'إنقاص'}
+      onPress={onPress}
+      style={[styles.stepButton, { backgroundColor: colors.surfaceMuted }]}
+    >
+      <AppText variant="heading">{label}</AppText>
+    </Pressable>
+  );
+}
+
+async function loadAllTransactions(data: DataLayer): Promise<TransactionListItem[]> {
+  const all: TransactionListItem[] = [];
+  for (let offset = 0; ; offset += EXPORT_PAGE_SIZE) {
+    const page = await data.transactions.list({ sort: 'oldest', limit: EXPORT_PAGE_SIZE, offset });
+    all.push(...page);
+    if (page.length < EXPORT_PAGE_SIZE) return all;
+  }
+}
+
+const styles = StyleSheet.create({
+  between: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  stepValue: { minWidth: 28, textAlign: 'center' },
+  stepButton: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  link: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 },
+  linkLabel: { flex: 1 },
+  center: { textAlign: 'center' },
+});

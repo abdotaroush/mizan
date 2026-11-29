@@ -1,19 +1,31 @@
 # Mizan (ميزان)
 
-Arabic-first, RTL-native personal expense tracker. Android first, iOS later.
-Mobile-first and **local-first**: the phone's SQLite database is the source of truth.
+Arabic-first, RTL-native personal expense tracker for Android (iOS later). **Local-first:** your data lives in a SQLite
+database on the phone; no account and no network are needed.
 
-> Status: **Phase 1 complete (foundation).** See [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) for exactly what is
-> implemented, what is partial, and what is only planned. No end-user features exist yet.
+> **Status:** the MVP is implemented and tested in a Linux sandbox (186 automated tests), but it has **not yet been run on
+> a real device**. See [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) for exactly what is verified and what is not.
+
+## What the app does
+
+| Area       | Features                                                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Fast entry | In-app keypad, last-used category and account remembered, expense / income / transfer, custom date picker                               |
+| Dashboard  | Remaining budget, safe daily allowance, income, expenses, balance, category breakdown, daily chart, comparison with the previous period |
+| History    | Search, filters, sorting, grouping by day, edit and delete                                                                              |
+| Budgets    | Monthly and per-category budgets, warnings, history; month cycle can start on any day (e.g. salary day)                                 |
+| Reports    | Period navigation, income vs expenses, categories, daily and weekly spending, averages, budget performance                              |
+| Data       | Accounts, custom categories, CSV export, JSON backup and restore, delete-all                                                            |
+| Look       | Light and dark themes, Cairo Arabic typeface, Western or Arabic-Indic digits                                                            |
 
 ## Repository layout
 
-| Path              | Purpose                                                                                |
-| ----------------- | -------------------------------------------------------------------------------------- |
-| `apps/mobile`     | Expo (SDK 58) + React Native + TypeScript + Expo Router. Placeholder screen only.      |
-| `apps/api`        | Express 5 + TypeScript REST API foundation (`/api/v1/health` only).                    |
-| `packages/shared` | Pure, dependency-free logic used by both apps: money, currencies, dates, budget maths. |
-| `docs`            | Architecture, decisions, schema design, API spec, tooling record, plan.                |
+| Path              | Purpose                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------- |
+| `apps/mobile`     | Expo SDK 58 + React Native + TypeScript + Expo Router. Screens, UI, SQLite data layer, tests |
+| `apps/api`        | Express 5 + TypeScript API foundation (`/api/v1/health` only; no auth or sync yet)           |
+| `packages/shared` | Pure logic shared across the apps: money, currencies, dates, budget maths                    |
+| `docs`            | Architecture, decisions, schema, API spec, plan, tooling record, release guide               |
 
 ## Setup (Zorin OS 18.1 / Ubuntu-based) — NOT yet verified on your machine
 

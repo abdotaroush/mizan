@@ -1,30 +1,26 @@
 # Database schema
 
-**Status: design only. Nothing below is implemented yet** (Phase 3). This is the device SQLite schema. The future server
-database (PostgreSQL) is separate and will be designed in Phase 5.
+**Status: implemented** in `apps/mobile/src/data/migrations.ts` (migration version 1). That file is the source of truth;
+the SQL below is generated from it. This is the on-device SQLite schema. The future server database (PostgreSQL) is a
+separate design for Phase 5.
 
 ## Conventions
 
-| Rule      | Detail                                                                                                              |
-| --------- | ------------------------------------------------------------------------------------------------------------------- |
-| Ids       | UUID text, generated on the device                                                                                  |
-| Money     | `INTEGER` minor units, see DECISIONS D-004; currency lives on the account                                           |
-| Dates     | `occurred_on` is a local `YYYY-MM-DD` string; `created_at` / `updated_at` / `deleted_at` are UTC epoch milliseconds |
-| Deletes   | Soft delete via `deleted_at` so future sync can propagate tombstones                                                |
-| Integrity | `PRAGMA foreign_keys = ON`, CHECK constraints, versioned migrations, multi-row writes inside one DB transaction     |
-| Sync      | `sync_state` is `local_only` until sync exists                                                                      |
+| Rule      | Detail                                                                                                                                 |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Ids       | UUID v4 text, generated on the device (`expo-crypto`)                                                                                  |
+| Money     | `INTEGER` minor units; currency lives on the account (D-004)                                                                           |
+| Dates     | `occurred_on` is a local `YYYY-MM-DD` string; `created_at` / `updated_at` / `deleted_at` are UTC epoch milliseconds                    |
+| Deletes   | Soft delete via `deleted_at` (tombstones, ready for sync). Nothing is hard-deleted except by "delete all data" and restore             |
+| Integrity | `PRAGMA foreign_keys = ON`, CHECK constraints, versioned migrations, each migration and each multi-row write inside one DB transaction |
+| Sync      | `sync_state` is `local_only`; no sync engine exists yet                                                                                |
 
-## MVP tables
+## Schema (migration 1)
 
 ```sql
-CREATE TABLE schema_migrations (
-  version INTEGER PRIMARY KEY,
-  applied_at INTEGER NOT NULL
-);
-
 CREATE TABLE accounts (
   id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
+  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
   kind TEXT NOT NULL CHECK (kind IN ('cash', 'bank', 'wallet')),
   currency TEXT NOT NULL,
   opening_balance_minor INTEGER NOT NULL DEFAULT 0,
@@ -36,10 +32,10 @@ CREATE TABLE accounts (
 
 CREATE TABLE categories (
   id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
+  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
   kind TEXT NOT NULL CHECK (kind IN ('expense', 'income')),
-  icon TEXT,
-  color TEXT,
+  icon TEXT NOT NULL,
+  color TEXT NOT NULL,
   is_default INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1)),
   sort_order INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
@@ -70,7 +66,7 @@ CREATE TABLE transactions (
 CREATE TABLE budgets (
   id TEXT PRIMARY KEY,
   category_id TEXT REFERENCES categories (id),
-  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+  amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0 AND amount_minor <= 10000000000000),
   effective_from TEXT NOT NULL CHECK (effective_from GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
@@ -84,21 +80,28 @@ CREATE TABLE settings (
 );
 
 CREATE INDEX idx_transactions_date ON transactions (occurred_on) WHERE deleted_at IS NULL;
+
 CREATE INDEX idx_transactions_account_date ON transactions (account_id, occurred_on) WHERE deleted_at IS NULL;
+
+CREATE INDEX idx_transactions_transfer_account ON transactions (transfer_account_id) WHERE deleted_at IS NULL AND transfer_account_id IS NOT NULL;
+
 CREATE INDEX idx_transactions_category_date ON transactions (category_id, occurred_on) WHERE deleted_at IS NULL;
+
 CREATE UNIQUE INDEX idx_budgets_scope_start ON budgets (COALESCE(category_id, ''), effective_from) WHERE deleted_at IS NULL;
 ```
 
 ## Design notes
 
-| Topic           | Decision                                                                                                                             |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Balances        | Never stored. Derived: opening balance + income - expense +/- transfers, so edits and deletes cannot leave stale totals              |
-| Transfers       | One row, two accounts, no category; excluded from income and expense totals; net worth unchanged by construction                     |
-| Budgets         | A budget applies from `effective_from` until superseded; `category_id` NULL means the overall monthly budget; history comes for free |
-| Currency        | A transfer must be between accounts of the same currency (enforced in the service layer; no conversion in the MVP)                   |
-| Opening balance | Held on the account; zero allowed there only                                                                                         |
+| Topic            | Decision                                                                                                                                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Balances         | Never stored. Derived on read: opening balance + income - expense, minus outgoing and plus incoming transfers, so edits and deletes cannot leave stale totals                                        |
+| Transfers        | One row, two accounts, no category; excluded from income and expense totals; net worth unchanged by construction. Same-currency only (enforced in the repository)                                    |
+| Budgets          | A row applies from `effective_from` until a later row supersedes it. `category_id` NULL is the overall monthly budget. An amount of 0 means "cleared from this date". History is therefore preserved |
+| Categories       | Defaults cannot be deleted. Custom categories are soft-deleted; old transactions keep displaying the name, and their budgets are removed                                                             |
+| Accounts         | Deletable only if they have no active transactions and are not the last account                                                                                                                      |
+| Currency         | Accounts carry a currency. The UI creates accounts only in the main currency; reports and the dashboard filter by it                                                                                 |
+| Defence in depth | The repositories validate first; the CHECK and FOREIGN KEY constraints are a second line (both are tested)                                                                                           |
 
-## Post-MVP (not designed in detail)
+## Not yet designed
 
-Refunds (link to the original expense), pending status, recurring templates, savings goals.
+Refunds (link to the original expense), pending status, recurring templates, savings goals, server schema.

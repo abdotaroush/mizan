@@ -39,6 +39,7 @@ export const CURRENCIES: Readonly<Record<string, CurrencyInfo>> = {
 export interface FormatOptions {
   digits?: 'latn' | 'arab';
   unit?: 'none' | 'code' | 'symbol';
+  grouping?: boolean;
 }
 
 const ARABIC_INDIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -140,7 +141,7 @@ export function formatAmount(
   const paddedDigits = String(Math.abs(minorUnits)).padStart(exponent + 1, '0');
   const wholePart = paddedDigits
     .slice(0, paddedDigits.length - exponent)
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    .replace(/\B(?=(\d{3})+(?!\d))/g, options.grouping === false ? '' : ',');
   const fractionPart = exponent > 0 ? paddedDigits.slice(paddedDigits.length - exponent) : '';
 
   let formatted = (isNegative ? '-' : '') + wholePart + (exponent > 0 ? `.${fractionPart}` : '');
@@ -186,6 +187,17 @@ export function ratioBasisPoints(part: number, whole: number): number {
   const bigPart = BigInt(part);
   const bigWhole = BigInt(whole);
   return Number((bigPart * 20000n + bigWhole) / (2n * bigWhole));
+}
+
+export function divideRound(total: number, count: number): number {
+  assertSafeInteger(total);
+  assertSafeInteger(count);
+  if (count <= 0) throw new MoneyError('INVALID_AMOUNT', 'Divisor must be greater than zero');
+  const bigTotal = BigInt(total);
+  const bigCount = BigInt(count);
+  const sign = bigTotal < 0n ? -1n : 1n;
+  const magnitude = bigTotal * sign;
+  return Number(sign * ((magnitude * 2n + bigCount) / (2n * bigCount)));
 }
 
 function looksNumeric(value: string): boolean {

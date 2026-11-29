@@ -1,47 +1,78 @@
 # Project plan
 
-**Current phase:** Phase 1 complete (foundation). Phase 0 ran in a sandbox, not on the owner's Zorin machine.
-Parts of Phase 3 (financial core) were pulled forward because they are pure logic with no UI dependency.
+**Current state:** Phases 0-4 and the offline part of Phase 6 are implemented and verified **in a Linux sandbox**. The app
+has **not been run on a phone or emulator**; that is the next gate. Phase 5 (backend features) is intentionally deferred.
 
 ## Status by phase
 
-| Phase                          | Status              | Notes                                                                                   |
-| ------------------------------ | ------------------- | --------------------------------------------------------------------------------------- |
-| 0 Environment and skills       | Done (sandbox only) | See TOOLING.md. Owner's machine not inspected                                           |
-| 1 Architecture and foundation  | Done                | Monorepo, TS, lint, format, git, docs, API skeleton, Expo app skeleton                  |
-| 2 Design system and navigation | Not started         | Next. Will read the frontend-design skill first                                         |
-| 3 Local database               | Partial             | Money, dates, budget maths done and tested. Schema is designed only. No SQLite code yet |
-| 4 Core MVP                     | Not started         |                                                                                         |
-| 5 Backend                      | Partial             | Express foundation only. No auth, no database                                           |
-| 6 Integration and hardening    | Not started         |                                                                                         |
-| 7 Release                      | Not started         |                                                                                         |
+| Phase                          | Status               | Notes                                                                                |
+| ------------------------------ | -------------------- | ------------------------------------------------------------------------------------ |
+| 0 Environment and skills       | Done (sandbox only)  | See TOOLING.md                                                                       |
+| 1 Foundation                   | Done                 | Monorepo, TS, lint, format, git, docs                                                |
+| 2 Design system and navigation | Done                 | Tokens, light/dark, Cairo, RTL forcing, components, tabs                             |
+| 3 Local database               | Done                 | Migration, repositories, constraints, 120 mobile tests on real SQL                   |
+| 4 Core MVP                     | Done                 | All ten screens below                                                                |
+| 5 Backend                      | Foundation only      | Health, validation, errors, limits. No auth/DB/sync (A-001)                          |
+| 6 Integration and hardening    | Partial              | Offline behaviour, integrity and backup tested; no device testing, no security audit |
+| 7 Release                      | Prepared, unverified | Icon, splash, `eas.json`, RELEASE.md. No build was produced                          |
 
-## Verification log (run in the sandbox, Node 22.23.5)
+## Screens
 
-| Check                            | Result                                                                               |
-| -------------------------------- | ------------------------------------------------------------------------------------ |
-| `npm test`                       | 56 passing: shared 43 (money 24, dates 14, budget 5), API 13                         |
-| `npm run typecheck`              | exit 0 (shared, API, mobile)                                                         |
-| `npm run lint`                   | clean                                                                                |
-| `npm run format:check`           | clean                                                                                |
-| `expo export --platform android` | Hermes bundle produced; confirms Metro resolves `@mizan/shared` in the monorepo      |
-| `expo-doctor`                    | 18 of 20 checks passed; the 2 that failed need the Expo cloud API (unreachable here) |
+| Screen                                                                                                  | Status      |
+| ------------------------------------------------------------------------------------------------------- | ----------- |
+| Onboarding (currency, first account, budget, cycle day)                                                 | Implemented |
+| Dashboard (remaining budget, daily allowance, totals, categories, daily chart, comparison, recent)      | Implemented |
+| Add / Edit (keypad, expense/income/transfer, date picker, note)                                         | Implemented |
+| Transaction details (edit, delete)                                                                      | Implemented |
+| History (search, filters, sort, date groups, paging)                                                    | Implemented |
+| Categories (create, edit, delete custom)                                                                | Implemented |
+| Budgets (overall, per category, unbudgeted spending, history)                                           | Implemented |
+| Reports (period navigation, income vs expense, categories, daily, weekly, averages, budget performance) | Implemented |
+| Settings (theme, digits, cycle day, accounts, CSV, backup, restore, reset)                              | Implemented |
+| Accounts (create, edit, delete)                                                                         | Implemented |
+
+## Verification log (sandbox, Node 22.23.5)
+
+| Check                                  | Result                                                                                       |
+| -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `npm test`                             | **186 passing**: shared 53, mobile 120, API 13                                               |
+| `npm run typecheck`                    | exit 0 (shared, API, mobile, including generated typed routes)                               |
+| `npm run lint`, `npm run format:check` | clean                                                                                        |
+| `expo export --platform android`       | Hermes bundle (3.7 MB) incl. Cairo and icon fonts                                            |
+| `expo prebuild --platform android`     | succeeds; manifest has `supportsRtl`, `ar`/`en` locales, Arabic app name, correct package id |
+| Clean-room check                       | zip extracted, `npm install`, tests, typecheck, lint repeated                                |
+
+What the 120 mobile tests cover: migrations (incl. rollback), DB constraints, transactions (validation, CRUD, soft delete,
+search/filter/sort/paging, SQL-injection and LIKE-wildcard safety), balances (transfers keep totals, edits, deletes, large
+values, currencies), dashboard and reports (month boundaries, leap February, salary-day cycles, comparisons), budgets over
+time, backup/restore (round trip, tamper, rollback), CSV, onboarding atomicity, keypad, calendar, labels, error messages.
+
+## NOT verified (read this)
+
+| Item                                                                          | Why it matters                                                                                   |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Rendering on a device or emulator                                             | No screen was ever drawn. Layout, RTL mirroring, font rendering and touch behaviour are untested |
+| Native pieces: `expo-sqlite` adapter, file share and pick, splash, RTL reload | Thin glue, but only exercised on a device                                                        |
+| Rendered-component and navigation tests                                       | Not written (would need jest-expo and React Native Testing Library)                              |
+| Accessibility audit with TalkBack                                             | Labels, roles and live regions were added; never tested with a screen reader                     |
+| Performance with thousands of rows                                            | Indexed and paged by design; not measured                                                        |
+| Expo Go compatibility with SDK 58                                             | The store build may lag; use the CLI flow or a development build                                 |
+| Release build and Play Store upload                                           | No build was produced                                                                            |
 
 ## Known issues and limits
 
-| Item                                | Detail                                                                                                                                       |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Nothing run on a device or emulator | A compiling bundle is not proof the app launches                                                                                             |
-| `npm audit`                         | 3 moderate findings, all transitive: expo -> @expo/fingerprint -> minimatch (build tooling). Not force-fixed; fixing needs a breaking change |
-| Two TypeScript versions             | Expo pins 6.0 for mobile; root and API use 5.9                                                                                               |
-| RTL                                 | Automatic only when the device language is Arabic. Forcing RTL is Phase 2                                                                    |
-| Shared package                      | Consumed as TypeScript source. The API's production build will need bundling (Phase 5)                                                       |
-| Expo Go and SDK 58                  | The store version of Expo Go may lag SDK 58 (released 2026-10-15). Unverified for the owner's phone; see README troubleshooting              |
-| Node requirement                    | SDK 58 needs Node 22.13+; enforced by `engines` and `engine-strict` in the repo                                                              |
-| Environment check                   | `npm run doctor` added; verified in the sandbox only (it correctly reports no Android SDK there)                                             |
-| Android package id                  | Placeholder `com.mizan.expenses` (A-002)                                                                                                     |
+| Item                                   | Detail                                                                      |
+| -------------------------------------- | --------------------------------------------------------------------------- |
+| `npm audit`                            | 3 moderate findings, transitive through Expo build tooling; not force-fixed |
+| Two TypeScript versions                | Expo pins 6.0 for mobile; root and API use 5.9                              |
+| Backups are not encrypted              | Stated in the UI; encryption is a v1.1 item                                 |
+| Currency cannot be changed after setup | Reset data to change (D-021)                                                |
+| No refunds, pending, recurring, goals  | Deliberately out of the MVP (see DECISIONS.md)                              |
+| Android package id is a placeholder    | A-002                                                                       |
+| Backend has no features                | A-001                                                                       |
 
-## Next milestone: Phase 2
+## Next milestone
 
-Design tokens (light/dark), Arabic typography, RTL forcing and verification, base components, typed navigation shell with
-tabs and the Add Expense route, empty/loading/error states.
+1. Run on your phone using README steps; send the first error or screenshot if anything fails.
+2. Fix whatever the device shows (expect layout and RTL polish).
+3. Decide A-001/A-002/A-003, then plan Phase 5 or the first store release.
