@@ -1,5 +1,6 @@
 import { openDatabaseAsync } from 'expo-sqlite';
 import type { SQLiteBindParams } from 'expo-sqlite';
+import { Platform } from 'react-native';
 import type { Database, SqlExecutor, SqlValue } from './database';
 
 interface ExpoExecutor {
@@ -16,9 +17,18 @@ export async function openExpoDatabase(name = 'mizan.db'): Promise<Database> {
     ...wrapExecutor(expoDatabase),
     async transaction<Result>(work: (executor: SqlExecutor) => Promise<Result>) {
       let outcome: { value: Result } | undefined;
-      await expoDatabase.withExclusiveTransactionAsync(async (transaction) => {
+      const task = async (transaction: ExpoExecutor) => {
         outcome = { value: await work(wrapExecutor(transaction)) };
-      });
+      };
+
+      // `withExclusiveTransactionAsync` is not implemented on web, so fall back
+      // to the non-exclusive transaction there; a single browser tab is the
+      // only writer anyway.
+      if (Platform.OS === 'web') {
+        await expoDatabase.withTransactionAsync(() => task(expoDatabase));
+      } else {
+        await expoDatabase.withExclusiveTransactionAsync((transaction) => task(transaction));
+      }
       return (outcome as { value: Result }).value;
     },
   };
