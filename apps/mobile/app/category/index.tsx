@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ArrowRight, Plus } from "lucide-react-native";
+import { ArrowRight } from "lucide-react-native";
 import { router } from "expo-router";
 import { useTheme } from "@/core/theme/ThemeProvider";
-import { radius, spacing } from "@/core/theme/tokens";
+import { layout, radius, spacing } from "@/core/theme/tokens";
 import { t } from "@/core/i18n/strings";
 import { AppText } from "@/components/ui/AppText";
 import { Card } from "@/components/ui/Card";
@@ -20,8 +20,6 @@ import { CATEGORY_COLORS, CATEGORY_ICONS } from "@mizan/shared";
 
 export default function CategoriesScreen() {
   const { colors } = useTheme();
-  const { width } = useWindowDimensions();
-  const wide = width >= 768;
   const [kind, setKind] = useState<"expense" | "income">("expense");
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -73,18 +71,33 @@ export default function CategoriesScreen() {
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]} edges={["top", "bottom"]}>
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.iconBtn}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.common.back}
+          onPress={() => router.back()}
+          hitSlop={10}
+          style={styles.iconBtn}
+        >
           <ArrowRight size={22} color={colors.text} />
         </Pressable>
         <AppText variant="h3">{t.categories.title}</AppText>
-        <View style={{ width: 36 }} />
+        <View style={styles.headerSpacer} />
       </View>
-      <ScrollView contentContainerStyle={[styles.content, wide && styles.wideContent]}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={[styles.segment, { backgroundColor: colors.surfaceMuted }]}>
           {(["expense", "income"] as const).map((v) => {
             const active = kind === v;
             return (
-              <Pressable key={v} onPress={() => setKind(v)} style={[styles.segmentBtn, active && { backgroundColor: colors.surface }]}>
+              <Pressable
+                key={v}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => setKind(v)}
+                style={[styles.segmentBtn, active && { backgroundColor: colors.surface }]}
+              >
                 <AppText variant="bodyMedium" style={{ color: active ? colors.text : colors.textMuted }}>
                   {v === "expense" ? t.categories.expenses : t.categories.incomes}
                 </AppText>
@@ -109,13 +122,19 @@ export default function CategoriesScreen() {
               >
                 <CategoryIcon icon={cat.icon} color={cat.color} size={40} />
                 <View style={styles.rowBody}>
-                  <AppText variant="bodyMedium">{cat.nameAr}</AppText>
+                  <AppText variant="bodyMedium" numberOfLines={1}>{cat.nameAr}</AppText>
                   <AppText variant="caption" color="textMuted">
                     {cat.isSystem ? t.categories.systemBadge : `${cat.usageCount} ${t.categories.usage}`}
                   </AppText>
                 </View>
                 {!cat.isSystem ? (
-                  <Pressable onPress={() => onArchive(cat.id, cat.nameAr)} hitSlop={8}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t.categories.archive} ${cat.nameAr}`}
+                    onPress={() => onArchive(cat.id, cat.nameAr)}
+                    hitSlop={8}
+                    style={styles.archiveBtn}
+                  >
                     <AppText variant="caption" style={{ color: colors.expense }}>{t.categories.archive}</AppText>
                   </Pressable>
                 ) : null}
@@ -130,12 +149,34 @@ export default function CategoriesScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: 1 },
-  iconBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  content: { padding: spacing.lg, gap: spacing.lg },
-  wideContent: { maxWidth: 760, width: "100%", alignSelf: "center" },
+  header: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  iconBtn: { width: layout.minTouch, height: layout.minTouch, alignItems: "center", justifyContent: "center" },
+  headerSpacer: { width: layout.minTouch },
+  content: {
+    padding: spacing.lg,
+    gap: spacing.lg,
+    paddingBottom: spacing.huge,
+    width: "100%",
+    maxWidth: layout.maxContentWidth,
+    alignSelf: "center",
+  },
   segment: { flexDirection: "row-reverse", borderRadius: radius.md, padding: 4 },
-  segmentBtn: { flex: 1, paddingVertical: spacing.md, alignItems: "center", borderRadius: radius.sm },
-  row: { flexDirection: "row-reverse", alignItems: "center", padding: spacing.lg, gap: spacing.md },
-  rowBody: { flex: 1, alignItems: "flex-end", gap: 2 },
+  segmentBtn: {
+    flex: 1,
+    minHeight: layout.minTouch,
+    paddingVertical: spacing.md,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.sm,
+  },
+  row: { minHeight: 64, flexDirection: "row-reverse", alignItems: "center", padding: spacing.lg, gap: spacing.md },
+  rowBody: { flex: 1, minWidth: 0, alignItems: "flex-end", gap: 2 },
+  archiveBtn: { minHeight: layout.minTouch, justifyContent: "center", paddingHorizontal: spacing.xs },
 });

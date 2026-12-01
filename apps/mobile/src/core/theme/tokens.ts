@@ -185,6 +185,22 @@ export const elevation = {
   },
 } as const;
 
+/**
+ * Layout constants shared by screens that need to agree on content width and
+ * safe-area behaviour. Keeping these in one place is what stops the phone and
+ * tablet layouts from drifting apart (and overflowing their cards).
+ */
+export const layout = {
+  /** Tablet breakpoint — matches the `md` window size class. */
+  tabletBreakpoint: 768,
+  /** Max width for readable content on tablets. */
+  maxContentWidth: 760,
+  /** Base height of the bottom tab bar, before the device inset is added. */
+  tabBarHeight: 56,
+  /** Minimum tappable size (Android guidance is 48dp). */
+  minTouch: 48,
+} as const;
+
 /** Minimum tappable size (Android guidance is 48dp). */
 export const HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 } as const;
-export const MIN_TOUCH = 48;
+export const MIN_TOUCH = layout.minTouch;

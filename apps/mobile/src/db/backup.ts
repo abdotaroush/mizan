@@ -9,6 +9,7 @@ export const BACKUP_FORMAT = "mizan.backup";
 export const BACKUP_VERSION = 1;
 
 const rawRow = z.record(z.string(), z.unknown());
+const rowsSchema = z.array(rawRow);
 
 const backupSchema = z.object({
   format: z.literal(BACKUP_FORMAT),
@@ -16,60 +17,115 @@ const backupSchema = z.object({
   createdAt: z.string().optional(),
   appVersion: z.string().optional(),
   data: z.object({
-    settings: z.array(rawRow),
-    accounts: z.array(rawRow),
-    categories: z.array(rawRow),
-    transactions: z.array(rawRow),
-    budgets: z.array(rawRow),
+    settings: rowsSchema,
+    accounts: rowsSchema,
+    categories: rowsSchema,
+    transactions: rowsSchema,
+    budgets: rowsSchema,
+    // Optional so backups created before these tables were included still
+    // restore. Older backups simply leave them empty.
+    recurringRules: rowsSchema.optional(),
+    goals: rowsSchema.optional(),
   }),
 });
 
 export type BackupFile = z.infer<typeof backupSchema>;
 
-const TABLE_COLUMNS: Record<keyof BackupFile["data"], readonly string[]> = {
-  settings: [
-    "id", "display_name", "currency", "theme", "month_start_day", "numeral_style",
-    "week_starts_on", "onboarding_completed", "created_at", "updated_at",
-  ],
-  accounts: [
-    "id", "name", "type", "currency", "opening_balance_minor", "color", "icon", "is_default",
-    "is_archived", "sort_order", "created_at", "updated_at", "deleted_at", "sync_status", "version",
-  ],
-  categories: [
-    "id", "kind", "name_ar", "icon", "color", "is_system", "sort_order", "is_archived",
-    "created_at", "updated_at", "deleted_at", "sync_status", "version",
-  ],
-  transactions: [
-    "id", "type", "amount_minor", "currency", "account_id", "to_account_id", "category_id",
-    "refund_of_id", "occurred_on", "occurred_at", "note", "is_pending", "created_at",
-    "updated_at", "deleted_at", "sync_status", "version",
-  ],
-  budgets: [
-    "id", "scope", "category_id", "limit_minor", "currency", "period_key", "created_at",
-    "updated_at", "deleted_at", "sync_status", "version",
-  ],
+type BackupTable = keyof BackupFile["data"];
+
+/**
+ * Backup key -> physical table + columns. Explicit columns keep backups stable
+ * when the schema gains columns (new columns can be added via a migration
+ * without silently changing the file format).
+ */
+const TABLES: Record<BackupTable, { table: string; columns: readonly string[] }> = {
+  settings: {
+    table: "settings",
+    columns: [
+      "id", "display_name", "currency", "theme", "month_start_day", "numeral_style",
+      "week_starts_on", "onboarding_completed", "created_at", "updated_at",
+    ],
+  },
+  accounts: {
+    table: "accounts",
+    columns: [
+      "id", "name", "type", "currency", "opening_balance_minor", "color", "icon", "is_default",
+      "is_archived", "sort_order", "created_at", "updated_at", "deleted_at", "sync_status", "version",
+    ],
+  },
+  categories: {
+    table: "categories",
+    columns: [
+      "id", "kind", "name_ar", "icon", "color", "is_system", "sort_order", "is_archived",
+      "created_at", "updated_at", "deleted_at", "sync_status", "version",
+    ],
+  },
+  transactions: {
+    table: "transactions",
+    columns: [
+      "id", "type", "amount_minor", "currency", "account_id", "to_account_id", "category_id",
+      "refund_of_id", "occurred_on", "occurred_at", "note", "is_pending", "created_at",
+      "updated_at", "deleted_at", "sync_status", "version",
+    ],
+  },
+  budgets: {
+    table: "budgets",
+    columns: [
+      "id", "scope", "category_id", "limit_minor", "currency", "period_key", "created_at",
+      "updated_at", "deleted_at", "sync_status", "version",
+    ],
+  },
+  recurringRules: {
+    table: "recurring_rules",
+    columns: [
+      "id", "type", "amount_minor", "currency", "account_id", "category_id", "note", "frequency",
+      "interval_count", "day_of_month", "start_on", "end_on", "next_due_on", "last_generated_on",
+      "is_paused", "created_at", "updated_at", "deleted_at", "sync_status", "version",
+    ],
+  },
+  goals: {
+    table: "goals",
+    columns: [
+      "id", "name", "target_minor", "saved_minor", "currency", "target_on", "is_archived",
+      "created_at", "updated_at", "deleted_at", "sync_status", "version",
+    ],
+  },
 };
 
-async function dumpTable(db: Queryable, table: keyof BackupFile["data"]): Promise<Record<string, unknown>[]> {
-  const columns = TABLE_COLUMNS[table];
+/** Parents before children, so foreign keys are satisfied during restore. */
+const INSERT_ORDER = [
+  "settings",
+  "accounts",
+  "categories",
+  "transactions",
+  "budgets",
+  "recurringRules",
+  "goals",
+] as const satisfies readonly BackupTable[];
+
+async function dumpTable(db: Queryable, key: BackupTable): Promise<Record<string, unknown>[]> {
+  const { table, columns } = TABLES[key];
   return db.all<Record<string, unknown>>(`SELECT ${columns.join(", ")} FROM ${table}`);
 }
 
 export async function exportBackup(db: Queryable, appVersion = "0.1.0"): Promise<BackupFile> {
-  const [settings, accounts, categories, transactions, budgets] = await Promise.all([
-    dumpTable(db, "settings"),
-    dumpTable(db, "accounts"),
-    dumpTable(db, "categories"),
-    dumpTable(db, "transactions"),
-    dumpTable(db, "budgets"),
-  ]);
+  const [settings, accounts, categories, transactions, budgets, recurringRules, goals] =
+    await Promise.all([
+      dumpTable(db, "settings"),
+      dumpTable(db, "accounts"),
+      dumpTable(db, "categories"),
+      dumpTable(db, "transactions"),
+      dumpTable(db, "budgets"),
+      dumpTable(db, "recurringRules"),
+      dumpTable(db, "goals"),
+    ]);
 
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
     createdAt: new Date().toISOString(),
     appVersion,
-    data: { settings, accounts, categories, transactions, budgets },
+    data: { settings, accounts, categories, transactions, budgets, recurringRules, goals },
   };
 }
 
@@ -99,27 +155,26 @@ export async function restoreBackup(db: Database, payload: unknown): Promise<voi
   }
   const { data } = parsed.data;
 
+  // Validate *before* deleting anything. Previously a file without settings
+  // wiped the database and only then reported the problem.
+  if (!data.settings.some((row) => Number(row.id) === 1)) {
+    throw new Error("النسخة الاحتياطية لا تحتوي على إعدادات");
+  }
+
   await db.transaction(async (tx) => {
     await tx.exec("PRAGMA defer_foreign_keys = ON");
+    // Children before parents.
+    await tx.exec("DELETE FROM goals");
+    await tx.exec("DELETE FROM recurring_rules");
     await tx.exec("DELETE FROM transactions");
     await tx.exec("DELETE FROM budgets");
-    await tx.exec("DELETE FROM recurring_rules");
-    await tx.exec("DELETE FROM goals");
     await tx.exec("DELETE FROM categories");
     await tx.exec("DELETE FROM accounts");
     await tx.exec("DELETE FROM settings");
 
-    const order: (keyof BackupFile["data"])[] = [
-      "settings",
-      "accounts",
-      "categories",
-      "transactions",
-      "budgets",
-    ];
-
-    for (const table of order) {
-      const columns = TABLE_COLUMNS[table];
-      const rows = data[table];
+    for (const key of INSERT_ORDER) {
+      const { table, columns } = TABLES[key];
+      const rows = data[key] ?? [];
       for (const row of rows) {
         const placeholders = columns.map(() => "?").join(", ");
         const params = columns.map((column) => coerce(row[column]));
@@ -127,11 +182,6 @@ export async function restoreBackup(db: Database, payload: unknown): Promise<voi
       }
     }
   });
-
-  const settings = await db.get<{ count: number }>("SELECT COUNT(*) AS count FROM settings");
-  if ((settings?.count ?? 0) === 0) {
-    throw new Error("النسخة الاحتياطية لا تحتوي على إعدادات");
-  }
 }
 
 const CSV_HEADERS = [
@@ -167,7 +217,6 @@ export async function exportTransactionsCsv(
   options: { from?: string; to?: string } = {},
 ): Promise<string> {
   const settings = await getSettings(db);
-  const currency = getCurrencyOrDefault(settings.currency);
   const rows = await listTransactions(db, {
     from: options.from,
     to: options.to,
@@ -178,6 +227,9 @@ export async function exportTransactionsCsv(
 
   const lines: string[] = [CSV_HEADERS.join(",")];
   for (const row of rows) {
+    // Each row is rendered with its *own* currency exponent; using the active
+    // settings currency mis-scaled rows recorded before a currency change.
+    const currency = getCurrencyOrDefault(row.currency || settings.currency);
     lines.push(
       [
         row.occurredOn,

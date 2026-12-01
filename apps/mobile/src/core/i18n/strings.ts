@@ -111,6 +111,7 @@ export const t = {
     expense: "مصروف",
     income: "دخل",
     invalidAmount: "أدخل مبلغًا صحيحًا أكبر من صفر",
+    dateInvalid: "تاريخ غير صالح، استخدم الصيغة YYYY-MM-DD",
     categoryRequired: "اختر تصنيفًا",
     tooLarge: "المبلغ أكبر من الحد المسموح",
     from: "من",
@@ -160,6 +161,12 @@ export const t = {
     transactionCount: "عدد المعاملات",
     perDay: "يوميًا",
     days: "أيام",
+    previousPeriod: "الفترة السابقة",
+    nextPeriod: "الفترة التالية",
+    currentPeriod: "الفترة الحالية",
+    savings: "الادخار",
+    savingsHint: "الدخل ناقص صافي المصروف",
+    noIncome: "لم تُسجّل دخلًا في هذه الفترة",
   },
 
   budget: {
@@ -216,6 +223,10 @@ export const t = {
     displayNamePlaceholder: "اسمك (اختياري)",
     financial: "الإعدادات المالية",
     currency: "العملة",
+    currencyChangeTitle: "تغيير العملة؟",
+    currencyChangeBody:
+      "المعاملات السابقة محفوظة بعملتها الأصلية وستُستثنى من التقارير بعد التغيير. يمكنك تصدير نسخة احتياطية أولًا.",
+    currencyChangeConfirm: "تغيير العملة",
     monthStartDay: "بداية الشهر",
     monthStartDayHint: "حدّد اليوم الذي يبدأ فيه شهرك المالي، مثل يوم الراتب.",
     monthStartDayValue: "يوم {day}",

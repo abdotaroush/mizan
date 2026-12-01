@@ -11,6 +11,10 @@ interface Props {
   showSymbol?: boolean;
   style?: TextStyle;
   color?: string;
+  /** Truncate instead of wrapping when a row is too narrow. */
+  numberOfLines?: number;
+  /** Shrink the font on very small devices instead of overflowing. */
+  adjustsFontSizeToFit?: boolean;
 }
 
 export function AmountText({
@@ -21,6 +25,8 @@ export function AmountText({
   showSymbol = true,
   style,
   color,
+  numberOfLines,
+  adjustsFontSizeToFit,
 }: Props) {
   const { colors } = useTheme();
   const fmt = useFormatter();
@@ -37,6 +43,9 @@ export function AmountText({
 
   return (
     <Text
+      numberOfLines={numberOfLines}
+      adjustsFontSizeToFit={adjustsFontSizeToFit}
+      minimumFontScale={adjustsFontSizeToFit ? 0.75 : undefined}
       style={[
         typography[variant],
         {

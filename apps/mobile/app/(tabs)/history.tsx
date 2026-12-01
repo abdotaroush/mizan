@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Search } from "lucide-react-native";
 import { currentPeriod, formatArabicDate, localISODate } from "@mizan/shared";
 import { useTheme } from "@/core/theme/ThemeProvider";
-import { radius, spacing } from "@/core/theme/tokens";
+import { layout, radius, spacing } from "@/core/theme/tokens";
 import { t } from "@/core/i18n/strings";
 import { AppText } from "@/components/ui/AppText";
 import { TextField } from "@/components/ui/TextField";
@@ -14,6 +15,7 @@ import { Loading } from "@/components/ui/Loading";
 import { AmountText } from "@/components/ui/AmountText";
 import { TransactionRow } from "@/components/transactions/TransactionRow";
 import { useDbQuery } from "@/core/hooks/useDbQuery";
+import { useDebouncedValue } from "@/core/hooks/useDebouncedValue";
 import { useAppStore } from "@/store/appStore";
 import { getDb } from "@/db";
 import { listTransactions } from "@/db/repositories/transactions";
@@ -25,24 +27,28 @@ type PeriodFilter = "thisMonth" | "all";
 export default function HistoryScreen() {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
-  const wide = width >= 768;
+  const wide = width >= layout.tabletBreakpoint;
   const settings = useAppStore((s) => s.settings);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("thisMonth");
+  const debouncedSearch = useDebouncedValue(search, 220);
 
   const period = useMemo(() => currentPeriod(localISODate(), settings.monthStartDay), [settings.monthStartDay]);
 
   const { data, loading } = useDbQuery(async () => {
     return listTransactions(getDb(), {
-      search: search.trim() || undefined,
+      search: debouncedSearch.trim() || undefined,
       types: filter === "all" ? undefined : [filter],
+      // History shows the active currency only, matching the dashboard and
+      // reports. Otherwise old-currency rows are labelled with the new symbol.
+      currency: settings.currency,
       from: periodFilter === "thisMonth" ? period.start : undefined,
       to: periodFilter === "thisMonth" ? period.end : undefined,
       limit: 300,
       order: "date_desc",
     });
-  }, [search, filter, periodFilter, period.start, period.end]);
+  }, [debouncedSearch, filter, periodFilter, period.start, period.end, settings.currency]);
 
   const grouped = useMemo(() => {
     const items = data ?? [];
@@ -57,14 +63,16 @@ export default function HistoryScreen() {
 
   const visibleTotal = useMemo(() => {
     return (data ?? []).reduce((sum, tx) => {
+      if (filter === "income") return tx.type === "income" ? sum + tx.amountMinor : sum;
       if (tx.type === "expense") return sum + tx.amountMinor;
       if (tx.type === "refund") return sum - tx.amountMinor;
       return sum;
     }, 0);
-  }, [data]);
+  }, [data, filter]);
+  const totalType = filter === "income" ? "income" : "expense";
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg }]}>
+    <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]} edges={["top", "left", "right"]}>
       <View style={[styles.header, wide && styles.wideContent]}>
         <AppText variant="h1">{t.history.title}</AppText>
         <TextField
@@ -100,7 +108,13 @@ export default function HistoryScreen() {
             );
           })}
           <View style={{ flex: 1 }} />
-          <AmountText minor={Math.max(0, visibleTotal)} variant="amountSm" type="expense" />
+          <AppText variant="caption" color="textMuted">{t.history.sumLabel}</AppText>
+          <AmountText
+            minor={Math.abs(visibleTotal)}
+            variant="amountSm"
+            type={totalType}
+            numberOfLines={1}
+          />
         </View>
       </View>
 
@@ -116,6 +130,8 @@ export default function HistoryScreen() {
         <FlatList
           data={grouped}
           keyExtractor={([date]) => date}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           contentContainerStyle={[styles.list, wide && styles.wideContent]}
           renderItem={({ item: [date, items] }) => (
             <View style={styles.group}>
@@ -131,17 +147,24 @@ export default function HistoryScreen() {
           )}
         />
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { padding: spacing.lg, paddingTop: spacing.xxxl + spacing.lg, gap: spacing.md },
+  header: { padding: spacing.lg, gap: spacing.md },
   filters: { flexDirection: "row-reverse", gap: spacing.sm, flexWrap: "wrap", alignItems: "center" },
-  filterChip: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, borderWidth: 1 },
+  filterChip: {
+    minHeight: layout.minTouch,
+    justifyContent: "center",
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
   list: { padding: spacing.lg, paddingTop: 0, gap: spacing.lg, paddingBottom: spacing.huge },
-  wideContent: { maxWidth: 760, width: "100%", alignSelf: "center" },
+  wideContent: { maxWidth: layout.maxContentWidth, width: "100%", alignSelf: "center" },
   group: { gap: spacing.sm },
   dateLabel: { textAlign: "right", paddingHorizontal: spacing.xs },
 });

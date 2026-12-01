@@ -1,10 +1,11 @@
 import { useCallback, useMemo } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Plus, TrendingDown, TrendingUp, Wallet } from "lucide-react-native";
 import { currentPeriod, formatArabicMonth, daysBetween, localISODate } from "@mizan/shared";
 import { useTheme } from "@/core/theme/ThemeProvider";
-import { radius, spacing } from "@/core/theme/tokens";
+import { layout, radius, spacing } from "@/core/theme/tokens";
 import { t } from "@/core/i18n/strings";
 import { AppText } from "@/components/ui/AppText";
 import { AmountText } from "@/components/ui/AmountText";
@@ -48,7 +49,7 @@ export default function DashboardScreen() {
       totalBalance(db, settings.currency),
       getBudgetOverview(db, period, settings.currency),
       categoryBreakdown(db, period, settings.currency, "expense"),
-      listTransactions(db, { limit: 5, order: "date_desc" }),
+      listTransactions(db, { limit: 5, order: "date_desc", currency: settings.currency }),
     ]);
     return { totals, prevTotals, balance, budget, breakdown, recent };
   }, [period.key, period.start, period.end, previousPeriod.key, settings.currency]);
@@ -70,7 +71,7 @@ export default function DashboardScreen() {
   const avgDaily = Math.round(netExpense / daysElapsed);
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg }]}>
+    <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]} edges={["top", "left", "right"]}>
       <ScrollView
         contentContainerStyle={[styles.content, isTablet && styles.contentTablet]}
         showsVerticalScrollIndicator={false}
@@ -89,21 +90,48 @@ export default function DashboardScreen() {
           <AppText variant="label" color="textSecondary">
             {t.dashboard.spent}
           </AppText>
-          <AmountText minor={netExpense} variant="amountXl" type="expense" />
+          <AmountText
+            minor={netExpense}
+            variant="amountXl"
+            type="expense"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          />
           <View style={[styles.heroRow, isCompact && styles.heroRowCompact]}>
             <View style={styles.heroStat}>
               <AppText variant="caption" color="textMuted">{t.dashboard.income}</AppText>
-              <AmountText minor={income} variant="amountSm" type="income" />
+              <AmountText
+                minor={income}
+                variant="amountSm"
+                type="income"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={styles.heroStatAmount}
+              />
             </View>
             {!isCompact ? <View style={[styles.heroDivider, { backgroundColor: colors.border }]} /> : null}
             <View style={styles.heroStat}>
               <AppText variant="caption" color="textMuted">{t.dashboard.balance}</AppText>
-              <AmountText minor={Math.abs(balance)} variant="amountSm" type={balance >= 0 ? "income" : "expense"} />
+              <AmountText
+                minor={Math.abs(balance)}
+                variant="amountSm"
+                type={balance >= 0 ? "income" : "expense"}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={styles.heroStatAmount}
+              />
             </View>
             {!isCompact ? <View style={[styles.heroDivider, { backgroundColor: colors.border }]} /> : null}
             <View style={styles.heroStat}>
               <AppText variant="caption" color="textMuted">{t.dashboard.dailyAverage}</AppText>
-              <AmountText minor={avgDaily} variant="amountSm" type="neutral" />
+              <AmountText
+                minor={avgDaily}
+                variant="amountSm"
+                type="neutral"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={styles.heroStatAmount}
+              />
             </View>
           </View>
 
@@ -148,7 +176,11 @@ export default function DashboardScreen() {
               </View>
             </>
           ) : (
-            <Pressable onPress={() => router.push("/budget")} style={styles.setBudgetBtn}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push("/budget")}
+              style={styles.setBudgetBtn}
+            >
               <AppText variant="bodySm" style={{ color: colors.primary }}>{t.dashboard.setBudget}</AppText>
             </Pressable>
           )}
@@ -167,7 +199,7 @@ export default function DashboardScreen() {
                   ]}
                 >
                   <View style={styles.catInfo}>
-                    <AppText variant="bodyMedium">{item.name}</AppText>
+                    <AppText variant="bodyMedium" numberOfLines={1}>{item.name}</AppText>
                     <AppText variant="caption" color="textMuted">{item.percent}%</AppText>
                   </View>
                   <View style={styles.catBarWrap}>
@@ -215,26 +247,27 @@ export default function DashboardScreen() {
       >
         <Plus color={colors.onPrimary} size={28} strokeWidth={2.5} />
       </Pressable>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { padding: spacing.lg, paddingTop: spacing.xxxl + spacing.lg, gap: spacing.lg, paddingBottom: 100 },
-  contentTablet: { maxWidth: 760, width: "100%", alignSelf: "center" },
+  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 100 },
+  contentTablet: { maxWidth: layout.maxContentWidth, width: "100%", alignSelf: "center" },
   header: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" },
   heroCard: { gap: spacing.sm },
-  heroRow: { flexDirection: "row-reverse", marginTop: spacing.md, alignItems: "center" },
-  heroRowCompact: { flexWrap: "wrap", gap: spacing.md, justifyContent: "space-around" },
-  heroStat: { flex: 1, minWidth: 90, alignItems: "center", gap: 2 },
-  heroDivider: { width: 1, height: 32 },
+  heroRow: { flexDirection: "row-reverse", marginTop: spacing.md, alignItems: "stretch" },
+  heroRowCompact: { flexWrap: "wrap", rowGap: spacing.md, justifyContent: "space-around" },
+  heroStat: { flexGrow: 1, flexBasis: 0, minWidth: 0, alignItems: "center", gap: 2 },
+  heroStatAmount: { width: "100%", textAlign: "center" },
+  heroDivider: { width: 1, height: 32, alignSelf: "center" },
   comparison: { flexDirection: "row-reverse", alignSelf: "flex-end", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.pill, marginTop: spacing.sm },
   budgetHeader: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", marginBottom: spacing.sm },
   progressTrack: { height: 8, borderRadius: 4, overflow: "hidden" },
   progressFill: { height: "100%", borderRadius: 4 },
   budgetRow: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", marginTop: spacing.sm },
-  setBudgetBtn: { paddingVertical: spacing.sm },
+  setBudgetBtn: { minHeight: layout.minTouch, justifyContent: "center" },
   catRow: { flexDirection: "row-reverse", alignItems: "center", padding: spacing.md, gap: spacing.md },
   catInfo: { minWidth: 72, maxWidth: 110, flexShrink: 1, alignItems: "flex-end", gap: 2 },
   catBarWrap: { flex: 1 },

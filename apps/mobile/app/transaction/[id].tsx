@@ -1,9 +1,10 @@
-import { Alert, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowRight, Pencil, Trash2 } from "lucide-react-native";
+import { formatArabicDate } from "@mizan/shared";
 import { useTheme } from "@/core/theme/ThemeProvider";
-import { radius, spacing } from "@/core/theme/tokens";
+import { layout, radius, spacing } from "@/core/theme/tokens";
 import { t } from "@/core/i18n/strings";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
@@ -15,15 +16,12 @@ import { CategoryIcon } from "@/components/categories/CategoryIcon";
 import { useDbQuery } from "@/core/hooks/useDbQuery";
 import { getDb } from "@/db";
 import { deleteTransaction, getTransaction, restoreTransaction } from "@/db/repositories/transactions";
-import { notifyDataChanged } from "@/store/appStore";
-import { formatArabicDate } from "@mizan/shared";
-import { Pressable } from "react-native";
+import { notifyDataChanged, useAppStore } from "@/store/appStore";
 
 export default function TransactionDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
-  const { width } = useWindowDimensions();
-  const wide = width >= 768;
+  const showToast = useAppStore((s) => s.showToast);
   const txId = typeof id === "string" ? id : "";
 
   const { data: tx, loading, error, refetch } = useDbQuery(async () => getTransaction(getDb(), txId), [txId]);
@@ -39,6 +37,20 @@ export default function TransactionDetailScreen() {
             await deleteTransaction(getDb(), txId);
             notifyDataChanged();
             router.back();
+            // Soft-delete is reversible: offer an undo instead of forcing the
+            // user to re-enter the transaction.
+            showToast({
+              message: t.transactions.deleted,
+              actionLabel: t.common.undo,
+              onAction: async () => {
+                try {
+                  await restoreTransaction(getDb(), txId);
+                  notifyDataChanged();
+                } catch (e) {
+                  Alert.alert(t.common.error, e instanceof Error ? e.message : t.errors.generic);
+                }
+              },
+            });
           } catch (e) {
             Alert.alert(t.common.error, e instanceof Error ? e.message : t.errors.generic);
           }
@@ -50,29 +62,45 @@ export default function TransactionDetailScreen() {
   if (loading) return <Loading />;
   if (error || !tx) return <ErrorState message={error?.message ?? t.common.noResults} onRetry={refetch} />;
 
-  const typeColor = tx.type === "income" || tx.type === "refund" ? colors.income : colors.expense;
-
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]} edges={["top", "bottom"]}>
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.iconBtn}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.common.back}
+          onPress={() => router.back()}
+          hitSlop={10}
+          style={styles.iconBtn}
+        >
           <ArrowRight size={22} color={colors.text} />
         </Pressable>
         <AppText variant="h3">{t.transactions.transactionDetails}</AppText>
-        <Pressable onPress={() => router.push(`/transaction/new?id=${tx.id}&type=${tx.type}`)} hitSlop={10} style={styles.iconBtn}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.transactions.editTransaction}
+          onPress={() => router.push(`/transaction/new?id=${tx.id}&type=${tx.type}`)}
+          hitSlop={10}
+          style={styles.iconBtn}
+        >
           <Pencil size={20} color={colors.text} />
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.content, wide && styles.wideContent]}>
+      <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.hero}>
-          <CategoryIcon icon={tx.categoryIcon ?? "ellipsis"} color={tx.categoryColor ?? colors.textMuted} size={64} />
+          <CategoryIcon
+            icon={tx.categoryIcon ?? "ellipsis"}
+            color={tx.categoryColor ?? colors.textMuted}
+            size={64}
+          />
           <AmountText
             minor={tx.amountMinor}
             variant="amountXl"
             type={tx.type === "income" || tx.type === "refund" ? "income" : "expense"}
             showSign
             showSymbol
+            numberOfLines={1}
+            adjustsFontSizeToFit
           />
           <AppText variant="bodyMedium" color="textSecondary">{tx.categoryName ?? "—"}</AppText>
         </View>
@@ -83,15 +111,28 @@ export default function TransactionDetailScreen() {
             [t.transactions.category, tx.categoryName ?? "—"],
             [t.transactions.account, tx.accountName],
             [t.transactions.note, tx.note || "—"],
-          ].map(([label, value]) => (
-            <View key={label} style={[styles.detailRow, { borderBottomColor: colors.border }]}>
+          ].map(([label, value], index, rows) => (
+            <View
+              key={label}
+              style={[
+                styles.detailRow,
+                { borderBottomColor: colors.border },
+                index === rows.length - 1 && styles.detailRowLast,
+              ]}
+            >
               <AppText variant="bodySm" color="textMuted">{label}</AppText>
               <AppText variant="bodyMedium" style={styles.detailValue}>{value}</AppText>
             </View>
           ))}
         </Card>
 
-        <Button label={t.common.delete} onPress={onDelete} variant="danger" fullWidth />
+        <Button
+          label={t.common.delete}
+          onPress={onDelete}
+          variant="danger"
+          fullWidth
+          icon={<Trash2 size={18} color={colors.onPrimary} />}
+        />
       </ScrollView>
     </SafeAreaView>
   );
@@ -99,12 +140,32 @@ export default function TransactionDetailScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: 1 },
-  iconBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  content: { padding: spacing.lg, gap: spacing.xl },
-  wideContent: { maxWidth: 760, width: "100%", alignSelf: "center" },
+  header: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  iconBtn: { width: layout.minTouch, height: layout.minTouch, alignItems: "center", justifyContent: "center" },
+  content: {
+    padding: spacing.lg,
+    gap: spacing.xl,
+    width: "100%",
+    maxWidth: layout.maxContentWidth,
+    alignSelf: "center",
+  },
   hero: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.lg },
-  details: { padding: 0, overflow: "hidden" },
-  detailRow: { flexDirection: "row-reverse", justifyContent: "space-between", padding: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, gap: spacing.md },
-  detailValue: { flex: 1, textAlign: "left" },
+  details: { padding: 0, overflow: "hidden", borderRadius: radius.lg },
+  detailRow: {
+    flexDirection: "row-reverse",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: spacing.lg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: spacing.md,
+  },
+  detailRowLast: { borderBottomWidth: 0 },
+  detailValue: { flexShrink: 1, textAlign: "left" },
 });

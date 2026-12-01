@@ -60,10 +60,17 @@ export async function listCategories(
   const usageSelect = options.withUsage
     ? `,
       (SELECT COUNT(*) FROM transactions t
-        WHERE t.category_id = c.id AND t.deleted_at IS NULL) AS usageCount,
-      (SELECT COALESCE(SUM(t.amount_minor), 0) FROM transactions t
         WHERE t.category_id = c.id AND t.deleted_at IS NULL
-          AND t.occurred_on >= ? ) AS recentTotalMinor`
+          AND t.occurred_on <= ?) AS usageCount,
+      (SELECT COALESCE(SUM(
+                CASE WHEN t.type = 'refund' THEN -t.amount_minor
+                     ELSE t.amount_minor END), 0)
+         FROM transactions t
+        WHERE t.category_id = c.id AND t.deleted_at IS NULL
+          AND t.occurred_on >= ? AND t.occurred_on <= ?
+          AND ((c.kind = 'income' AND t.type = 'income')
+            OR (c.kind = 'expense' AND t.type IN ('expense', 'refund')))
+      ) AS recentTotalMinor`
     : `, 0 AS usageCount, 0 AS recentTotalMinor`;
 
   const usageParams: (string | number)[] = [];
@@ -71,7 +78,12 @@ export async function listCategories(
     const today = options.today ?? new Date().toISOString().slice(0, 10);
     const d = new Date(`${today}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() - 30);
-    usageParams.push(d.toISOString().slice(0, 10));
+    const from = d.toISOString().slice(0, 10);
+    // 1) "not in the future" for usage, 2) window start, 3) window end.
+    // The previous version ignored both the future bound and the category
+    // kind, so a future-dated row counted and income totals leaked into
+    // expense categories.
+    usageParams.push(today, from, today);
   }
 
   const rows = await db.all<CategoryRow>(

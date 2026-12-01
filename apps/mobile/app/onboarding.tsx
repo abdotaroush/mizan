@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Check, Shield, Smartphone, Zap } from "lucide-react-native";
 import { CURRENCIES, DEFAULT_CURRENCY_CODE } from "@mizan/shared";
 import { useTheme } from "@/core/theme/ThemeProvider";
@@ -96,6 +95,8 @@ export default function OnboardingScreen() {
                 return (
                   <Pressable
                     key={c.code}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
                     onPress={() => setCurrency(c.code)}
                     style={[
                       styles.currencyRow,
@@ -167,7 +168,7 @@ const styles = StyleSheet.create({
   featureRow: { flexDirection: "row-reverse", alignItems: "center", gap: spacing.md, padding: spacing.md, borderWidth: 1, borderRadius: radius.md },
   featureIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   currencyList: { gap: spacing.sm },
-  currencyRow: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", padding: spacing.lg, borderWidth: 1, borderRadius: radius.md },
+  currencyRow: { minHeight: 64, flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", padding: spacing.lg, borderWidth: 1, borderRadius: radius.md, gap: spacing.md },
   currencyInfo: { alignItems: "flex-end", gap: 2 },
   actions: { gap: spacing.sm, marginTop: spacing.sm },
 });

@@ -1,17 +1,17 @@
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Alert, Platform, Pressable, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import Constants from "expo-constants";
 import { ChevronLeft, Download, FolderTree, RotateCcw, Trash2, Upload, WalletCards } from "lucide-react-native";
 import * as Sharing from "expo-sharing";
 import * as DocumentPicker from "expo-document-picker";
-import { Platform } from "react-native";
-import { CURRENCIES, getCurrency } from "@mizan/shared";
+import { CURRENCIES } from "@mizan/shared";
 import { useTheme } from "@/core/theme/ThemeProvider";
-import { radius, spacing } from "@/core/theme/tokens";
+import { layout, radius, spacing } from "@/core/theme/tokens";
 import { t } from "@/core/i18n/strings";
 import { AppText } from "@/components/ui/AppText";
 import { Card } from "@/components/ui/Card";
+import { Screen } from "@/components/ui/Screen";
 import { TextField } from "@/components/ui/TextField";
 import { useAppStore, notifyDataChanged } from "@/store/appStore";
 import { getDb } from "@/db";
@@ -21,16 +21,27 @@ import { resetAllData } from "@/db/maintenance";
 
 export default function SettingsScreen() {
   const { colors } = useTheme();
-  const { width } = useWindowDimensions();
-  const wide = width >= 768;
   const settings = useAppStore((s) => s.settings);
   const setSettings = useAppStore((s) => s.setSettings);
   const [name, setName] = useState(settings.displayName ?? "");
+  const appVersion = Constants.expoConfig?.version ?? "0.1.0";
 
   const save = async (patch: Parameters<typeof updateSettings>[1]) => {
-    const next = await updateSettings(getDb(), patch);
-    setSettings(next);
-    notifyDataChanged();
+    try {
+      const next = await updateSettings(getDb(), patch);
+      setSettings(next);
+      notifyDataChanged();
+    } catch (e) {
+      Alert.alert(t.common.error, e instanceof Error ? e.message : t.errors.generic);
+    }
+  };
+
+  const onSelectCurrency = (code: string) => {
+    if (code === settings.currency) return;
+    Alert.alert(t.settings.currencyChangeTitle, t.settings.currencyChangeBody, [
+      { text: t.common.cancel, style: "cancel" },
+      { text: t.settings.currencyChangeConfirm, onPress: () => void save({ currency: code }) },
+    ]);
   };
 
   const saveFile = async (name: string, content: string, mimeType: string) => {
@@ -131,8 +142,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]} edges={["top"]}>
-      <ScrollView contentContainerStyle={[styles.content, wide && styles.wideContent]}>
+    <Screen contentStyle={styles.content}>
         <AppText variant="h1">{t.settings.title}</AppText>
 
         <Card style={styles.section}>
@@ -157,7 +167,7 @@ export default function SettingsScreen() {
               return (
                 <Pressable
                   key={c.code}
-                  onPress={() => save({ currency: c.code })}
+                  onPress={() => onSelectCurrency(c.code)}
                   style={[styles.chip, { backgroundColor: active ? colors.primarySoft : colors.surfaceMuted, borderColor: active ? colors.primary : "transparent" }]}
                 >
                   <AppText variant="label" style={{ color: active ? colors.primary : colors.text }}>{c.code}</AppText>
@@ -194,6 +204,29 @@ export default function SettingsScreen() {
               );
             })}
           </View>
+
+          <AppText variant="label" color="textSecondary" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>
+            {t.settings.numerals}
+          </AppText>
+          <View style={styles.chips}>
+            {([
+              ["latn", t.settings.numeralsLatn],
+              ["arab", t.settings.numeralsArab],
+            ] as const).map(([value, label]) => {
+              const active = settings.numeralStyle === value;
+              return (
+                <Pressable
+                  key={value}
+                  onPress={() => save({ numeralStyle: value })}
+                  style={[styles.chip, { backgroundColor: active ? colors.primarySoft : colors.surfaceMuted, borderColor: active ? colors.primary : "transparent" }]}
+                >
+                  <AppText variant="label" direction={value === "latn" ? "ltr" : "rtl"} style={{ color: active ? colors.primary : colors.text }}>
+                    {label}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
         </Card>
 
         <Card style={styles.section}>
@@ -201,21 +234,27 @@ export default function SettingsScreen() {
           <ActionRow icon={<Download size={18} color={colors.primary} />} label={t.settings.exportCsv} hint={t.settings.exportCsvHint} onPress={onExportCsv} />
           <ActionRow icon={<Upload size={18} color={colors.primary} />} label={t.settings.backup} hint={t.settings.backupHint} onPress={onBackup} />
           <ActionRow icon={<RotateCcw size={18} color={colors.primary} />} label={t.settings.restore} hint={t.settings.restoreHint} onPress={onRestore} />
-          <ActionRow icon={<Trash2 size={18} color={colors.expense} />} label={t.settings.reset} hint={t.settings.resetHint} onPress={onReset} danger />
+          <ActionRow last icon={<Trash2 size={18} color={colors.expense} />} label={t.settings.reset} hint={t.settings.resetHint} onPress={onReset} danger />
         </Card>
 
         <AppText variant="caption" color="textMuted" align="center">
-          {t.settings.privacy} — {t.appName} v0.1.0
+          {t.settings.privacy} — {t.appName} v{appVersion}
         </AppText>
-      </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
-function ActionRow({ icon, label, hint, onPress, danger }: { icon: React.ReactNode; label: string; hint: string; onPress: () => void; danger?: boolean }) {
+function ActionRow({ icon, label, hint, onPress, danger, last }: { icon: React.ReactNode; label: string; hint: string; onPress: () => void; danger?: boolean; last?: boolean }) {
   const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} style={[styles.actionRow, { borderBottomColor: colors.border }]}>
+    <Pressable
+      onPress={onPress}
+      style={[
+        styles.actionRow,
+        { borderBottomColor: colors.border },
+        last && styles.actionRowLast,
+      ]}
+    >
       <View style={[styles.actionIcon, { backgroundColor: danger ? colors.expenseSoft : colors.primarySoft }]}>{icon}</View>
       <View style={styles.actionBody}>
         <AppText variant="bodyMedium" style={danger ? { color: colors.expense } : undefined}>{label}</AppText>
@@ -227,14 +266,27 @@ function ActionRow({ icon, label, hint, onPress, danger }: { icon: React.ReactNo
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  content: { padding: spacing.lg, paddingTop: spacing.xxxl, gap: spacing.lg, paddingBottom: spacing.huge },
-  wideContent: { maxWidth: 760, width: "100%", alignSelf: "center" },
+  content: { gap: spacing.lg, paddingTop: spacing.sm },
   section: { gap: spacing.sm },
   sectionTitle: { marginBottom: spacing.sm },
   chips: { flexDirection: "row-reverse", flexWrap: "wrap", gap: spacing.sm },
-  chip: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, borderWidth: 1 },
-  actionRow: { flexDirection: "row-reverse", alignItems: "center", paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, gap: spacing.md },
+  chip: {
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  actionRow: {
+    minHeight: 64,
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: spacing.md,
+  },
+  actionRowLast: { borderBottomWidth: 0 },
   actionIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   actionBody: { flex: 1, alignItems: "flex-end", gap: 2 },
 });

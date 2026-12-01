@@ -29,20 +29,26 @@ export async function listBudgets(db: Queryable): Promise<Budget[]> {
  * specific period overrides it for that period only. This lets the user keep a
  * monthly budget while adjusting a single month.
  */
+function budgetRank(budget: Budget, periodKey: string): number {
+  if (budget.periodKey === periodKey) return 2; // explicitly set for this period
+  if (budget.periodKey === null) return 1; // standing default
+  return 0; // specific to another period — ignore
+}
+
+/**
+ * Resolves the effective budget per scope for one period. Priority is
+ * period-specific > standing default > anything else, *regardless of the
+ * order the rows were created in*. The previous implementation assumed the
+ * default row was inserted first, so a period override created before a
+ * default could leak into every later period.
+ */
 function pickEffective(rows: readonly Budget[], periodKey: string): Budget[] {
   const byScope = new Map<string, Budget>();
   for (const row of rows) {
     const key = `${row.scope}:${row.categoryId ?? ""}`;
     const existing = byScope.get(key);
-    if (!existing) {
+    if (!existing || budgetRank(row, periodKey) > budgetRank(existing, periodKey)) {
       byScope.set(key, row);
-      continue;
-    }
-    const existingIsSpecific = existing.periodKey === periodKey;
-    const candidateIsSpecific = row.periodKey === periodKey;
-    if (candidateIsSpecific && !existingIsSpecific) byScope.set(key, row);
-    else if (!candidateIsSpecific && existing.periodKey === null) {
-      // keep the first default; nothing to do
     }
   }
   return [...byScope.values()];
@@ -59,14 +65,18 @@ export async function getBudgetOverview(
   period: { key: string; start: string; end: string },
   currency: string,
 ): Promise<BudgetOverview> {
-  const [budgets, totals, breakdown] = await Promise.all([
+  const [budgets, totals, breakdown, categoryMeta] = await Promise.all([
     listBudgets(db),
     periodTotals(db, period, currency),
     categoryBreakdown(db, period, currency, "expense"),
+    db.all<{ id: string; nameAr: string; color: string; icon: string }>(
+      `SELECT id, name_ar AS nameAr, color, icon FROM categories WHERE deleted_at IS NULL`,
+    ),
   ]);
 
   const effective = pickEffective(budgets, period.key).filter((b) => b.currency === currency);
   const spentByCategory = new Map(breakdown.map((item) => [item.categoryId, item]));
+  const categoryById = new Map(categoryMeta.map((category) => [category.id, category]));
 
   const progressFor = (budget: Budget, spentMinor: number): BudgetProgress => ({
     budget,
@@ -81,13 +91,16 @@ export async function getBudgetOverview(
 
   const categories: BudgetProgress[] = categoryBudgets
     .map((budget) => {
-      const item = budget.categoryId ? spentByCategory.get(budget.categoryId) : undefined;
-      const progress = progressFor(budget, item?.totalMinor ?? 0);
+      const spent = budget.categoryId ? spentByCategory.get(budget.categoryId) : undefined;
+      // A budget with no spending this period does not appear in the
+      // breakdown, so fall back to the category metadata by id.
+      const meta = budget.categoryId ? categoryById.get(budget.categoryId) : undefined;
+      const progress = progressFor(budget, spent?.totalMinor ?? 0);
       return {
         ...progress,
-        categoryName: item?.name ?? null,
-        categoryColor: item?.color ?? null,
-        categoryIcon: item?.icon ?? null,
+        categoryName: spent?.name ?? meta?.nameAr ?? null,
+        categoryColor: spent?.color ?? meta?.color ?? null,
+        categoryIcon: spent?.icon ?? meta?.icon ?? null,
       };
     })
     .sort((a, b) => b.percent - a.percent);

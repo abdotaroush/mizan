@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Check, X } from "lucide-react-native";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { localISODate, parseAmountToMinor, getCurrency } from "@mizan/shared";
+import { localISODate, parseAmountToMinor, getCurrency, isValidISODate } from "@mizan/shared";
 import { useTheme } from "@/core/theme/ThemeProvider";
-import { radius, spacing, typography } from "@/core/theme/tokens";
+import { layout, radius, spacing, typography } from "@/core/theme/tokens";
 import { t } from "@/core/i18n/strings";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
+import { DateField } from "@/components/ui/DateField";
 import { TextField } from "@/components/ui/TextField";
 import { CategoryIcon } from "@/components/categories/CategoryIcon";
 import { useAppStore, notifyDataChanged } from "@/store/appStore";
@@ -25,17 +26,22 @@ import { useResponsive } from "@/core/hooks/useResponsive";
 const formSchema = z.object({
   amount: z.string().min(1, t.transactions.invalidAmount),
   note: z.string().max(280).optional(),
-  occurredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "تاريخ غير صالح"),
+  occurredOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, t.transactions.dateInvalid)
+    // The regex alone accepts impossible dates such as 2026-02-31.
+    .refine(isValidISODate, t.transactions.dateInvalid),
 });
 
 type FormValues = z.infer<typeof formSchema>;
 
 export default function NewTransactionScreen() {
   const { colors } = useTheme();
-  const { gridColumns, width } = useResponsive();
-  const tileGap = spacing.sm;
-  const horizontalPadding = spacing.lg * 2;
-  const tileWidth = Math.floor((width - horizontalPadding - tileGap * (gridColumns - 1)) / gridColumns);
+  const { gridTileWidth } = useResponsive();
+  // The grid lives directly inside the screen content (padding lg on each
+  // side). gridTileWidth caps at the tablet content width, so tiles cannot
+  // overflow the content column on wide screens.
+  const tileWidth = gridTileWidth(spacing.lg * 2);
   const params = useLocalSearchParams<{ type?: string; id?: string }>();
   const editId = typeof params.id === "string" ? params.id : undefined;
   const [type, setType] = useState<"expense" | "income">(
@@ -74,32 +80,42 @@ export default function NewTransactionScreen() {
   }, [accounts, accountId]);
 
   useEffect(() => {
-    if (categories && categories.length > 0 && !categoryId) {
-      // Preselect "Other" (fallback) for speed, user can tap another.
-      const fallback = categories.find((c) => c.id === (type === "income" ? "cat_other_income" : "cat_other_expense"));
-      setCategoryId(fallback?.id ?? categories[0]?.id ?? null);
-    }
+    if (!categories || categories.length === 0) return;
+    // Iاgnore a stale result from the previous kind while the query reloads
+    // after a type switch (otherwise the first expense category would become
+    // selected for an income row and fail validation).
+    if (categories[0]?.kind !== type) return;
+    if (categoryId && categories.some((category) => category.id === categoryId)) return;
+
+    // Preselect "Other" (fallback) for speed; the user can tap another.
+    const fallback = categories.find(
+      (c) => c.id === (type === "income" ? "cat_other_income" : "cat_other_expense"),
+    );
+    setCategoryId(fallback?.id ?? categories[0]?.id ?? null);
   }, [categories, categoryId, type]);
 
   useEffect(() => {
-    // When switching type, reset category selection.
-    setCategoryId(null);
-  }, [type]);
-
-  useEffect(() => {
-    if (existing) {
-      setType(existing.type === "income" ? "income" : "expense");
-      setCategoryId(existing.categoryId);
-      setAccountId(existing.accountId);
-      setValue("amount", (existing.amountMinor / 10 ** currency.exponent).toFixed(currency.exponent).replace(/\.?0+$/, (m) => (currency.exponent > 0 ? m : "")));
-      // better: use plain major string
-      const major = (existing.amountMinor / Math.pow(10, currency.exponent));
-      const fixed = currency.exponent === 0 ? String(existing.amountMinor) : major.toFixed(currency.exponent);
-      setValue("amount", fixed);
-      setValue("note", existing.note ?? "");
-      setValue("occurredOn", existing.occurredOn);
-    }
+    if (!existing) return;
+    // When editing, load the original type/category directly. Resetting the
+    // category in a `[type]` effect used to erase it right after it was set,
+    // so editing an income row silently fell back to "other income".
+    setType(existing.type === "income" ? "income" : "expense");
+    setCategoryId(existing.categoryId);
+    setAccountId(existing.accountId);
+    const major = existing.amountMinor / Math.pow(10, currency.exponent);
+    const fixed = currency.exponent === 0 ? String(existing.amountMinor) : major.toFixed(currency.exponent);
+    setValue("amount", fixed);
+    setValue("note", existing.note ?? "");
+    setValue("occurredOn", existing.occurredOn);
   }, [existing, setValue, currency.exponent]);
+
+  const onChangeType = (next: "expense" | "income") => {
+    if (next === type) return;
+    setType(next);
+    // Categories belong to a kind; the category effect below selects the
+    // fallback for the new kind.
+    setCategoryId(null);
+  };
 
   const onSubmit = handleSubmit(async (values) => {
     const amountMinor = parseAmountToMinor(values.amount, currency.exponent);
@@ -149,13 +165,26 @@ export default function NewTransactionScreen() {
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]} edges={["top", "bottom"]}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        // Edge-to-edge Android no longer resizes the window for the keyboard,
+        // so both platforms need explicit avoidance. The view sits inside the
+        // safe area, so the offset stays 0.
+        behavior="padding"
+        keyboardVerticalOffset={0}
+      >
         <View style={[styles.header, { borderBottomColor: colors.border }]}>
-          <Pressable onPress={() => router.back()} hitSlop={10} style={styles.closeBtn}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.common.cancel}
+            onPress={() => router.back()}
+            hitSlop={10}
+            style={styles.closeBtn}
+          >
             <X size={22} color={colors.text} />
           </Pressable>
           <AppText variant="h3">{editId ? t.transactions.editTransaction : (type === "expense" ? t.transactions.newExpense : t.transactions.newIncome)}</AppText>
-          <View style={{ width: 36 }} />
+          <View style={styles.headerSpacer} />
         </View>
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -165,7 +194,7 @@ export default function NewTransactionScreen() {
               return (
                 <Pressable
                   key={v}
-                  onPress={() => setType(v)}
+                  onPress={() => onChangeType(v)}
                   style={[styles.segmentBtn, active && { backgroundColor: colors.surface }]}
                 >
                   <AppText variant="bodyMedium" style={{ color: active ? colors.text : colors.textMuted }}>
@@ -230,7 +259,12 @@ export default function NewTransactionScreen() {
             control={control}
             name="occurredOn"
             render={({ field: { onChange, value } }) => (
-              <TextField label={t.transactions.date} value={value} onChangeText={onChange} placeholder="YYYY-MM-DD" />
+              <DateField
+                label={t.transactions.date}
+                value={value}
+                onChange={onChange}
+                error={errors.occurredOn?.message}
+              />
             )}
           />
 
@@ -278,14 +312,29 @@ function TextInputAmount({ value, onChange, hasError }: { value: string; onChang
 const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
-  header: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: 1 },
-  closeBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.huge },
+  header: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  closeBtn: { width: layout.minTouch, height: layout.minTouch, alignItems: "center", justifyContent: "center" },
+  headerSpacer: { width: layout.minTouch },
+  content: {
+    padding: spacing.lg,
+    gap: spacing.lg,
+    paddingBottom: spacing.huge,
+    width: "100%",
+    maxWidth: layout.maxContentWidth,
+    alignSelf: "center",
+  },
   segment: { flexDirection: "row-reverse", borderRadius: radius.md, padding: 4 },
-  segmentBtn: { flex: 1, paddingVertical: spacing.md, alignItems: "center", borderRadius: radius.sm },
+  segmentBtn: { flex: 1, minHeight: layout.minTouch, paddingVertical: spacing.md, alignItems: "center", justifyContent: "center", borderRadius: radius.sm },
   amountWrap: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.md },
   amountInputWrap: { width: "100%", minHeight: 84, borderWidth: 1, borderRadius: radius.lg, alignItems: "center", justifyContent: "center" },
-  amountInput: { flex: 1, width: "100%", textAlign: "center", fontSize: 34, fontFamily: typography.amountXl.fontFamily, paddingHorizontal: spacing.lg },
+  amountInput: { width: "100%", minHeight: 82, textAlign: "center", fontSize: 34, lineHeight: 42, fontFamily: typography.amountXl.fontFamily, paddingHorizontal: spacing.lg, paddingVertical: 0 },
   sectionLabel: { marginBottom: spacing.sm, textAlign: "right" },
   categoriesGrid: { flexDirection: "row-reverse", flexWrap: "wrap", gap: spacing.sm },
   catChip: { minWidth: 72, alignItems: "center", paddingVertical: spacing.md, paddingHorizontal: spacing.xs, borderWidth: 1, borderRadius: radius.md, gap: spacing.xs },

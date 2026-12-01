@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Mizan concept 3 geometric mim balance">
+  <defs>
+    <style>
+      :root { --ink:#1C2430; --olive:#5F7A5B; --clay:#C96B4B; --paper:#F6F3EE; }
+    </style>
+  </defs>
+  <rect width="512" height="512" rx="128" fill="var(--paper)"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Geometric Arabic م silhouette as two balanced arches -->
+    <path d="M132 300V236c0-34 24-58 58-58s58 24 58 58v22c0 34 24 58 58 58s58-24 58-58v-22" stroke="var(--ink)" stroke-width="24"/>
+    <!-- Balance baseline -->
+    <path d="M168 340h176" stroke="var(--olive)" stroke-width="16"/>
+    <!-- Fulcrum / awareness point -->
+    <circle cx="256" cy="340" r="10" fill="var(--clay)"/>
+    <path d="M256 340v-24" stroke="var(--clay)" stroke-width="10"/>
+  </g>
+</svg>

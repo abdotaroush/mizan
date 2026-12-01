@@ -1,14 +1,14 @@
 import { forwardRef, type ComponentRef } from "react";
-import { StyleSheet, TextInput, View, type TextInputProps } from "react-native";
+import { StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from "react-native";
 import { useTheme } from "@/core/theme/ThemeProvider";
-import { radius, spacing, typography } from "@/core/theme/tokens";
+import { layout, radius, spacing, typography } from "@/core/theme/tokens";
 import { AppText } from "./AppText";
 
 interface Props extends TextInputProps {
   label?: string;
   error?: string;
   hint?: string;
-  containerStyle?: object;
+  containerStyle?: StyleProp<ViewStyle>;
 }
 
 export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(function TextField(
@@ -31,6 +31,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(funct
         {...props}
         style={[
           styles.input,
+          props.multiline && styles.multiline,
           {
             color: colors.text,
             backgroundColor: colors.surface,
@@ -57,13 +58,19 @@ const styles = StyleSheet.create({
   container: { gap: spacing.xs },
   label: { marginBottom: 2 },
   input: {
-    minHeight: 48,
+    minHeight: layout.minTouch,
     borderWidth: 1,
     borderRadius: radius.md,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     fontSize: 15,
     textAlign: "right",
+    textAlignVertical: "center",
     writingDirection: "rtl",
+  },
+  multiline: {
+    minHeight: 96,
+    paddingTop: spacing.md,
+    textAlignVertical: "top",
   },
 });

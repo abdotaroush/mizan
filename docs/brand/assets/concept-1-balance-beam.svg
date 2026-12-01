@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Mizan concept 1 balance beam">
+  <defs>
+    <style>
+      :root { --ink:#132321; --teal:#0F766E; --sand:#F5F1E8; --copper:#B7791F; }
+    </style>
+  </defs>
+  <rect width="512" height="512" rx="128" fill="var(--sand)"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 146v214" stroke="var(--ink)" stroke-width="18"/>
+    <path d="M196 360h120" stroke="var(--ink)" stroke-width="18"/>
+    <path d="M142 214h228" stroke="var(--teal)" stroke-width="18"/>
+    <path d="M142 214l-42 74h84z" stroke="var(--teal)" stroke-width="16" fill="rgba(15,118,110,0.10)"/>
+    <path d="M370 214l-42 74h84z" stroke="var(--teal)" stroke-width="16" fill="rgba(15,118,110,0.10)"/>
+    <circle cx="256" cy="214" r="16" fill="var(--copper)"/>
+  </g>
+</svg>

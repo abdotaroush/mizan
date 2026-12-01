@@ -21,6 +21,7 @@ import { getSettings } from "@/db/repositories/settings";
 import { setRandomProvider } from "@/core/random";
 import * as Crypto from "expo-crypto";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Toast } from "@/components/ui/Toast";
 import { t } from "@/core/i18n/strings";
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -141,6 +142,7 @@ export default function RootLayout() {
         <ThemeProvider preference={settings.theme}>
           <BootGate>
             <RootStack />
+            <Toast />
           </BootGate>
         </ThemeProvider>
       </SafeAreaProvider>

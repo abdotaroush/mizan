@@ -15,11 +15,12 @@ interface Props {
 
 export function TransactionRow({ item, onPress, showDate = false }: Props) {
   const { colors } = useTheme();
-  const isExpense = item.type === "expense" || item.type === "refund";
   const signType = item.type === "income" || item.type === "refund" ? "income" : "expense";
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${item.categoryName ?? item.note ?? "—"} ${item.amountMinor}`}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceMuted }]}
     >
@@ -43,6 +44,8 @@ export function TransactionRow({ item, onPress, showDate = false }: Props) {
           type={signType}
           showSign
           showSymbol
+          numberOfLines={1}
+          adjustsFontSizeToFit
         />
       </View>
     </Pressable>
@@ -51,6 +54,7 @@ export function TransactionRow({ item, onPress, showDate = false }: Props) {
 
 const styles = StyleSheet.create({
   row: {
+    minHeight: 64,
     flexDirection: "row-reverse",
     alignItems: "center",
     paddingVertical: spacing.md,
@@ -58,6 +62,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     borderRadius: radius.sm,
   },
-  mid: { flex: 1, alignItems: "flex-end", gap: 2 },
-  amount: { alignItems: "flex-start" },
+  mid: { flex: 1, minWidth: 0, alignItems: "flex-end", gap: 2 },
+  // Large amounts shrink instead of squeezing the category name to nothing.
+  amount: { maxWidth: "45%", alignItems: "flex-start" },
 });

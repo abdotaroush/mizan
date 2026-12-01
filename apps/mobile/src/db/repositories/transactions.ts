@@ -77,6 +77,8 @@ export interface ListTransactionsOptions {
   types?: readonly TransactionType[];
   categoryId?: string;
   accountId?: string;
+  /** Only rows in this currency (reports are single-currency by design). */
+  currency?: string;
   /** Inclusive lower bound on occurred_on (YYYY-MM-DD). */
   from?: string;
   /** Inclusive upper bound on occurred_on (YYYY-MM-DD). */
@@ -120,6 +122,10 @@ export async function listTransactions(
   if (options.accountId) {
     where.push("(t.account_id = ? OR t.to_account_id = ?)");
     params.push(options.accountId, options.accountId);
+  }
+  if (options.currency) {
+    where.push("t.currency = ?");
+    params.push(options.currency);
   }
   if (options.from) {
     where.push("t.occurred_on >= ?");
@@ -274,6 +280,14 @@ export async function updateTransaction(
     note: patch.note !== undefined ? patch.note : current.note,
   });
 
+  // When only the calendar day changes, its ordering timestamp must move with
+  // it; otherwise an edited transaction keeps its old position in the list.
+  const occurredAt =
+    patch.occurredAt ??
+    (patch.occurredOn && patch.occurredOn !== current.occurredOn
+      ? occurredAtFor(merged.occurredOn)
+      : (merged.occurredAt ?? occurredAtFor(merged.occurredOn)));
+
   await db.transaction(async (tx) => {
     await assertReferences(tx, merged);
     await tx.run(
@@ -291,7 +305,7 @@ export async function updateTransaction(
         merged.categoryId ?? null,
         merged.refundOfId ?? null,
         merged.occurredOn,
-        merged.occurredAt ?? occurredAtFor(merged.occurredOn),
+        occurredAt,
         merged.note ?? null,
         now,
         id,
@@ -356,6 +370,10 @@ export async function countTransactions(
   if (options.to) {
     where.push("t.occurred_on <= ?");
     params.push(options.to);
+  }
+  if (options.currency) {
+    where.push("t.currency = ?");
+    params.push(options.currency);
   }
   if (options.types?.length) {
     where.push(`t.type IN (${options.types.map(() => "?").join(", ")})`);

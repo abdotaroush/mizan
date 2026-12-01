@@ -50,6 +50,15 @@ describe("CSV export", () => {
     const lines = csv.replace("\uFEFF", "").trim().split("\r\n");
     expect(lines).toHaveLength(2);
   });
+
+  it("scales each row with its own currency, not the active setting", async () => {
+    const db = await seedSomeData();
+    // Switching the app currency must not re-scale rows recorded in LYD
+    // (exponent 3) as if they were USD (exponent 2).
+    await updateSettings(db, { currency: "USD" });
+    const csv = await exportTransactionsCsv(db);
+    expect(csv).toContain("2026-01-10,مصروف,1.250,LYD");
+  });
 });
 
 describe("backup & restore", () => {
@@ -61,6 +70,8 @@ describe("backup & restore", () => {
     expect(backup.format).toBe("mizan.backup");
     expect(backup.data.transactions).toHaveLength(2);
     expect(backup.data.budgets).toHaveLength(1);
+    expect(backup.data.recurringRules).toEqual([]);
+    expect(backup.data.goals).toEqual([]);
 
     const serialized = JSON.stringify(backup);
 
@@ -109,6 +120,37 @@ describe("backup & restore", () => {
     await expect(restoreBackup(db, broken)).rejects.toThrow();
     // Previous data is intact.
     expect(await listTransactions(db)).toHaveLength(2);
+  });
+
+  it("restores older backups that predate recurring rules and goals", async () => {
+    const db = await seedSomeData();
+    const backup = await exportBackup(db);
+    const legacy = {
+      ...backup,
+      data: {
+        settings: backup.data.settings,
+        accounts: backup.data.accounts,
+        categories: backup.data.categories,
+        transactions: backup.data.transactions,
+        budgets: backup.data.budgets,
+      },
+    };
+
+    await resetAllData(db);
+    await restoreBackup(db, legacy);
+    expect(await listTransactions(db)).toHaveLength(2);
+    expect(await listBudgets(db)).toHaveLength(1);
+  });
+
+  it("refuses a backup without settings before deleting anything", async () => {
+    const db = await seedSomeData();
+    const backup = await exportBackup(db);
+    const noSettings = { ...backup, data: { ...backup.data, settings: [] } };
+
+    await expect(restoreBackup(db, noSettings)).rejects.toThrow(/إعدادات/);
+    // The failed restore must not have wiped the database.
+    expect(await listTransactions(db)).toHaveLength(2);
+    expect((await getSettings(db)).currency).toBe("LYD");
   });
 });
 

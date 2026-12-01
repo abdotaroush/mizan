@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { ChevronLeft } from "lucide-react-native";
 import { useTheme } from "@/core/theme/ThemeProvider";
-import { spacing } from "@/core/theme/tokens";
+import { layout, spacing } from "@/core/theme/tokens";
 import { AppText } from "./AppText";
 
 interface Props {
@@ -34,5 +34,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: spacing.md,
   },
-  action: { flexDirection: "row-reverse", alignItems: "center", gap: 2 },
+  action: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+    minHeight: layout.minTouch,
+    paddingHorizontal: spacing.xs,
+  },
 });

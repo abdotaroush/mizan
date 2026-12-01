@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Mizan concept 2 mizan arc">
+  <defs>
+    <style>
+      :root { --ink:#102A27; --teal:#0E7C66; --sand:#F7F4EE; --gold:#C89B3C; }
+    </style>
+  </defs>
+  <rect width="512" height="512" rx="128" fill="var(--sand)"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Abstract م forming a balance -->
+    <path d="M142 286c0-56 34-96 78-96 28 0 49 13 62 35 13-22 34-35 62-35 44 0 78 40 78 96" stroke="var(--ink)" stroke-width="22"/>
+    <path d="M150 318h212" stroke="var(--teal)" stroke-width="18"/>
+    <circle cx="256" cy="318" r="12" fill="var(--gold)"/>
+    <path d="M256 318v34" stroke="var(--gold)" stroke-width="10"/>
+  </g>
+</svg>

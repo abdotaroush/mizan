@@ -5,7 +5,7 @@ import { ArrowRight } from "lucide-react-native";
 import { router } from "expo-router";
 import { currentPeriod, getCurrency, localISODate, parseAmountToMinor } from "@mizan/shared";
 import { useTheme } from "@/core/theme/ThemeProvider";
-import { radius, spacing } from "@/core/theme/tokens";
+import { layout, radius, spacing } from "@/core/theme/tokens";
 import { t } from "@/core/i18n/strings";
 import { AppText } from "@/components/ui/AppText";
 import { Card } from "@/components/ui/Card";
@@ -23,9 +23,11 @@ import { listCategories } from "@/db/repositories/categories";
 
 export default function BudgetScreen() {
   const { colors } = useTheme();
-  const { gridColumns, width } = useResponsive();
-  const tileGap = spacing.sm;
-  const tileWidth = Math.floor((width - spacing.lg * 2 - spacing.lg * 2 - tileGap * (gridColumns - 1)) / gridColumns);
+  const { gridTileWidth, isTablet } = useResponsive();
+  // The grid sits inside the screen padding *and* a padded card, and the
+  // content column is capped on tablets. Deriving the tile width from the raw
+  // window width made tiles overflow the card on iPad-size screens.
+  const tileWidth = gridTileWidth(spacing.lg * 4);
   const settings = useAppStore((s) => s.settings);
   const currency = getCurrency(settings.currency);
   const period = useMemo(() => currentPeriod(localISODate(), settings.monthStartDay), [settings.monthStartDay]);
@@ -90,13 +92,22 @@ export default function BudgetScreen() {
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]} edges={["top", "bottom"]}>
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.iconBtn}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.common.back}
+          onPress={() => router.back()}
+          hitSlop={10}
+          style={styles.iconBtn}
+        >
           <ArrowRight size={22} color={colors.text} />
         </Pressable>
         <AppText variant="h3">{t.budget.title}</AppText>
-        <View style={{ width: 36 }} />
+        <View style={styles.headerSpacer} />
       </View>
-      <ScrollView contentContainerStyle={[styles.content, width >= 768 && styles.wideContent]}>
+      <ScrollView
+        contentContainerStyle={[styles.content, isTablet && styles.wideContent]}
+        keyboardShouldPersistTaps="handled"
+      >
         <Card style={{ gap: spacing.md }}>
           <AppText variant="h3">{t.budget.total}</AppText>
           <AppText variant="bodySm" color="textSecondary">{t.budget.totalHint}</AppText>
@@ -158,10 +169,18 @@ export default function BudgetScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: 1 },
-  iconBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  header: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  iconBtn: { width: layout.minTouch, height: layout.minTouch, alignItems: "center", justifyContent: "center" },
+  headerSpacer: { width: layout.minTouch },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.huge },
-  wideContent: { maxWidth: 760, width: "100%", alignSelf: "center" },
+  wideContent: { maxWidth: layout.maxContentWidth, width: "100%", alignSelf: "center" },
   progressTrack: { height: 8, borderRadius: 4, overflow: "hidden" },
   progressFill: { height: "100%", borderRadius: 4 },
   row: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" },

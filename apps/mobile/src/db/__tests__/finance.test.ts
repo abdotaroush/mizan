@@ -3,6 +3,7 @@ import { ACC, createTestDb } from "./helpers";
 import {
   createTransaction,
   deleteTransaction,
+  getTransaction,
   listTransactions,
   restoreTransaction,
   updateTransaction,
@@ -10,6 +11,7 @@ import {
 import { categoryBreakdown, dailyTotals, periodTotals, totalBalance } from "../repositories/reports";
 import { createAccount, listAccounts } from "../repositories/accounts";
 import { getBudgetOverview, upsertBudget } from "../repositories/budgets";
+import { listCategories } from "../repositories/categories";
 import type { Database } from "../driver";
 import type { Transaction } from "../types";
 
@@ -207,6 +209,17 @@ describe("editing and deleting", () => {
     await deleteTransaction(db, created.id);
     await expect(deleteTransaction(db, created.id)).rejects.toThrow(/غير موجودة/);
   });
+
+  it("moves the ordering timestamp when the calendar day changes", async () => {
+    const { db } = await createTestDb();
+    const created = await expense(db, 1_000, "2026-01-10");
+    await updateTransaction(db, created.id, { occurredOn: "2026-01-20" });
+
+    const updated = await getTransaction(db, created.id);
+    expect(updated?.occurredOn).toBe("2026-01-20");
+    // Otherwise the edited row keeps its old position in the history list.
+    expect(updated?.occurredAt?.slice(0, 10)).toBe("2026-01-20");
+  });
 });
 
 describe("validation at the repository boundary", () => {
@@ -273,6 +286,64 @@ describe("history filters", () => {
     expect(newest).toHaveLength(1);
     expect(newest[0]?.occurredOn).toBe("2026-02-01");
   });
+
+  it("filters by currency so old-currency rows are hidden", async () => {
+    const { db } = await createTestDb();
+    await expense(db, 1_000, "2026-01-05");
+    const usd = await createAccount(db, {
+      name: "USD wallet",
+      type: "cash",
+      currency: "USD",
+      openingBalanceMinor: 0,
+    });
+    await createTransaction(db, {
+      type: "expense",
+      amountMinor: 500,
+      currency: "USD",
+      accountId: usd.id,
+      categoryId: "cat_food",
+      occurredOn: "2026-01-06",
+    });
+
+    expect(await listTransactions(db, { currency: LYD })).toHaveLength(1);
+    expect(await listTransactions(db, { currency: "USD" })).toHaveLength(1);
+    expect(await listTransactions(db, { currency: "EUR" })).toHaveLength(0);
+  });
+});
+
+describe("category usage stats", () => {
+  it("uses a bounded window and nets refunds against the category kind", async () => {
+    const { db } = await createTestDb();
+    await expense(db, 5_000, "2026-01-10", "cat_food");
+    await createTransaction(db, {
+      type: "refund",
+      amountMinor: 2_000,
+      currency: LYD,
+      accountId: ACC,
+      categoryId: "cat_food",
+      occurredOn: "2026-01-12",
+    });
+    await expense(db, 9_000, "2026-03-01", "cat_food"); // in the future
+    await expense(db, 1_000, "2025-12-01", "cat_food"); // outside the window
+
+    const expenseCats = await listCategories(db, {
+      kind: "expense",
+      withUsage: true,
+      today: "2026-01-20",
+    });
+    const food = expenseCats.find((c) => c.id === "cat_food");
+    // Count excludes the future-dated row (5k + refund + 1k from the past).
+    expect(food?.usageCount).toBe(3);
+    expect(food?.recentTotalMinor).toBe(3_000);
+
+    const incomeCats = await listCategories(db, {
+      kind: "income",
+      withUsage: true,
+      today: "2026-01-20",
+    });
+    // Income categories must never absorb expense rows from the window.
+    expect(incomeCats.every((c) => c.recentTotalMinor === 0)).toBe(true);
+  });
 });
 
 describe("budgets", () => {
@@ -329,6 +400,39 @@ describe("budgets", () => {
     const february = await getBudgetOverview(db, periodForDate("2026-02-10"), LYD);
     expect(january.total?.budget.limitMinor).toBe(150_000);
     expect(february.total?.budget.limitMinor).toBe(100_000);
+  });
+
+  it("keeps the default when the override was created first", async () => {
+    // Regression: the resolver used to keep whichever row it saw first, so an
+    // override created before the default leaked into every later period.
+    const { db } = await createTestDb();
+    await upsertBudget(db, {
+      scope: "total",
+      limitMinor: 150_000,
+      currency: LYD,
+      periodKey: "2026-01",
+    });
+    await upsertBudget(db, { scope: "total", limitMinor: 100_000, currency: LYD });
+
+    expect((await getBudgetOverview(db, periodForDate("2026-01-10"), LYD)).total?.budget.limitMinor).toBe(150_000);
+    expect((await getBudgetOverview(db, periodForDate("2026-02-10"), LYD)).total?.budget.limitMinor).toBe(100_000);
+    expect((await getBudgetOverview(db, periodForDate("2025-12-10"), LYD)).total?.budget.limitMinor).toBe(100_000);
+  });
+
+  it("keeps a category budget visible before it has spending", async () => {
+    const { db } = await createTestDb();
+    await upsertBudget(db, {
+      scope: "category",
+      categoryId: "cat_food",
+      limitMinor: 20_000,
+      currency: LYD,
+    });
+
+    const overview = await getBudgetOverview(db, periodForDate("2026-01-10"), LYD);
+    const food = overview.categories.find((c) => c.budget.categoryId === "cat_food");
+    expect(food?.categoryName).toBe("طعام ومشروبات");
+    expect(food?.categoryColor).toBeTruthy();
+    expect(food?.spentMinor).toBe(0);
   });
 
   it("ignores budgets from another currency", async () => {
