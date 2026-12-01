@@ -5,11 +5,14 @@ export interface Migration {
   statements: string[];
 }
 
+// The baseline migration is deliberately idempotent (IF NOT EXISTS) so a database
+// whose schema was created but whose migration record was lost — for example when
+// the app was killed mid-migration — can recover instead of failing on every launch.
 export const MIGRATIONS: Migration[] = [
   {
     version: 1,
     statements: [
-      `CREATE TABLE accounts (
+      `CREATE TABLE IF NOT EXISTS accounts (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL CHECK (length(trim(name)) > 0),
         kind TEXT NOT NULL CHECK (kind IN ('cash', 'bank', 'wallet')),
@@ -20,7 +23,7 @@ export const MIGRATIONS: Migration[] = [
         deleted_at INTEGER,
         sync_state TEXT NOT NULL DEFAULT 'local_only'
       )`,
-      `CREATE TABLE categories (
+      `CREATE TABLE IF NOT EXISTS categories (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL CHECK (length(trim(name)) > 0),
         kind TEXT NOT NULL CHECK (kind IN ('expense', 'income')),
@@ -33,7 +36,7 @@ export const MIGRATIONS: Migration[] = [
         deleted_at INTEGER,
         sync_state TEXT NOT NULL DEFAULT 'local_only'
       )`,
-      `CREATE TABLE transactions (
+      `CREATE TABLE IF NOT EXISTS transactions (
         id TEXT PRIMARY KEY,
         kind TEXT NOT NULL CHECK (kind IN ('income', 'expense', 'transfer')),
         amount_minor INTEGER NOT NULL CHECK (amount_minor > 0 AND amount_minor <= 10000000000000),
@@ -51,7 +54,7 @@ export const MIGRATIONS: Migration[] = [
           OR (kind <> 'transfer' AND transfer_account_id IS NULL AND category_id IS NOT NULL)
         )
       )`,
-      `CREATE TABLE budgets (
+      `CREATE TABLE IF NOT EXISTS budgets (
         id TEXT PRIMARY KEY,
         category_id TEXT REFERENCES categories (id),
         amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0 AND amount_minor <= 10000000000000),
@@ -61,15 +64,15 @@ export const MIGRATIONS: Migration[] = [
         deleted_at INTEGER,
         sync_state TEXT NOT NULL DEFAULT 'local_only'
       )`,
-      `CREATE TABLE settings (
+      `CREATE TABLE IF NOT EXISTS settings (
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
       )`,
-      `CREATE INDEX idx_transactions_date ON transactions (occurred_on) WHERE deleted_at IS NULL`,
-      `CREATE INDEX idx_transactions_account_date ON transactions (account_id, occurred_on) WHERE deleted_at IS NULL`,
-      `CREATE INDEX idx_transactions_transfer_account ON transactions (transfer_account_id) WHERE deleted_at IS NULL AND transfer_account_id IS NOT NULL`,
-      `CREATE INDEX idx_transactions_category_date ON transactions (category_id, occurred_on) WHERE deleted_at IS NULL`,
-      `CREATE UNIQUE INDEX idx_budgets_scope_start ON budgets (COALESCE(category_id, ''), effective_from) WHERE deleted_at IS NULL`,
+      `CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions (occurred_on) WHERE deleted_at IS NULL`,
+      `CREATE INDEX IF NOT EXISTS idx_transactions_account_date ON transactions (account_id, occurred_on) WHERE deleted_at IS NULL`,
+      `CREATE INDEX IF NOT EXISTS idx_transactions_transfer_account ON transactions (transfer_account_id) WHERE deleted_at IS NULL AND transfer_account_id IS NOT NULL`,
+      `CREATE INDEX IF NOT EXISTS idx_transactions_category_date ON transactions (category_id, occurred_on) WHERE deleted_at IS NULL`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS idx_budgets_scope_start ON budgets (COALESCE(category_id, ''), effective_from) WHERE deleted_at IS NULL`,
     ],
   },
 ];

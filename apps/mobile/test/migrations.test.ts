@@ -28,6 +28,15 @@ describe('migrations', () => {
     }
   });
 
+  it('recovers when the baseline schema exists but its migration record is missing', async () => {
+    const database = createNodeDatabase();
+    await runMigrations(database);
+    await database.run('DELETE FROM schema_migrations WHERE version = 1');
+
+    expect(await runMigrations(database)).toEqual([1]);
+    expect(await database.all('SELECT version FROM schema_migrations')).toEqual([{ version: 1 }]);
+  });
+
   it('rolls a failing migration back completely', async () => {
     const database = createNodeDatabase();
     const broken = [

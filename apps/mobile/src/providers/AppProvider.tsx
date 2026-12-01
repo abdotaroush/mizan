@@ -27,6 +27,19 @@ interface AppState {
 const AppContext = createContext<AppContextValue | null>(null);
 const StateContext = createContext<AppState>({ status: 'loading', message: '', retry: () => {} });
 
+// Open the database and run migrations at most once per JS runtime. React can
+// mount the provider more than once (StrictMode, fast refresh, router remounts)
+// and concurrent migration attempts would race on the same SQLite file.
+let preparation: Promise<DataLayer> | null = null;
+
+function prepareDataLayer(): Promise<DataLayer> {
+  preparation ??= openAndPrepare().catch((error: unknown) => {
+    preparation = null;
+    throw error;
+  });
+  return preparation;
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<Status>('loading');
@@ -37,7 +50,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     setStatus('loading');
-    openAndPrepare()
+    prepareDataLayer()
       .then(async (layer) => {
         const loaded = await layer.settings.getAll();
         if (cancelled) return;
