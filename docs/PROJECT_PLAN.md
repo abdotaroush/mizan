@@ -11,7 +11,7 @@ Android emulator** (Pixel API 35, Expo Go): onboarding, setup and the dashboard 
 | 0 Environment and skills       | Done (sandbox only)  | See TOOLING.md                                                                                                        |
 | 1 Foundation                   | Done                 | Monorepo, TS, lint, format, git, docs                                                                                 |
 | 2 Design system and navigation | Done                 | Tokens, light/dark, Cairo, RTL forcing, components, tabs                                                              |
-| 3 Local database               | Done                 | Migration, repositories, constraints, 121 mobile tests on real SQL                                                    |
+| 3 Local database               | Done                 | Migration, repositories, constraints, 126 mobile tests on real SQL                                                    |
 | 4 Core MVP                     | Done                 | All ten screens below                                                                                                 |
 | 5 Backend                      | Foundation only      | Health, validation, errors, limits. No auth/DB/sync (A-001)                                                           |
 | 6 Integration and hardening    | Partial              | Offline behaviour, integrity and backup tested; emulator smoke test passed; no real-device testing, no security audit |
@@ -29,14 +29,14 @@ Android emulator** (Pixel API 35, Expo Go): onboarding, setup and the dashboard 
 | Categories (create, edit, delete custom)                                                                | Implemented |
 | Budgets (overall, per category, unbudgeted spending, history)                                           | Implemented |
 | Reports (period navigation, income vs expense, categories, daily, weekly, averages, budget performance) | Implemented |
-| Settings (theme, digits, cycle day, accounts, CSV, backup, restore, reset)                              | Implemented |
+| Settings (theme, digits, currency change, cycle day, accounts, CSV, backup, restore, reset)             | Implemented |
 | Accounts (create, edit, delete)                                                                         | Implemented |
 
 ## Verification log
 
 | Check                                  | Result                                                                                                       |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `npm test`                             | **187 passing**: shared 53, mobile 121, API 13                                                               |
+| `npm test`                             | **195 passing**: shared 56, mobile 126, API 13                                                               |
 | `npm run typecheck`                    | exit 0 (shared, API, mobile, including generated typed routes)                                               |
 | `npm run lint`, `npm run format:check` | clean                                                                                                        |
 | `expo export --platform android`       | Hermes bundle (3.7 MB) incl. Cairo and icon fonts                                                            |
@@ -44,10 +44,10 @@ Android emulator** (Pixel API 35, Expo Go): onboarding, setup and the dashboard 
 | Clean-room check                       | zip extracted, `npm install`, tests, typecheck, lint repeated                                                |
 | Emulator run (Pixel API 35, Expo Go)   | onboarding → setup → dashboard render in RTL; startup bugs fixed (placeholder root route, partial migration) |
 
-What the 121 mobile tests cover: migrations (incl. rollback), DB constraints, transactions (validation, CRUD, soft delete,
+What the 126 mobile tests cover: migrations (incl. rollback), DB constraints, transactions (validation, CRUD, soft delete,
 search/filter/sort/paging, SQL-injection and LIKE-wildcard safety), balances (transfers keep totals, edits, deletes, large
 values, currencies), dashboard and reports (month boundaries, leap February, salary-day cycles, comparisons), budgets over
-time, backup/restore (round trip, tamper, rollback), CSV, onboarding atomicity, keypad, calendar, labels, error messages.
+time, backup/restore (round trip, tamper, rollback), CSV, onboarding atomicity, currency change (re-denomination, rounding, rollback), keypad, calendar, labels, error messages.
 
 ## NOT verified (read this)
 

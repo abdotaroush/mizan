@@ -156,6 +156,40 @@ export function formatAmount(
   return formatted;
 }
 
+/**
+ * Re-denominates a minor-unit amount into another currency while keeping the
+ * displayed numeric value. This is not an exchange-rate conversion:
+ * 1.250 LYD (1250 minor units) becomes 1.25 USD (125 minor units), not 12.50 USD.
+ *
+ * When the target currency has fewer decimals, the value is rounded half away
+ * from zero. Throws `OVERFLOW` instead of returning an unsafe integer.
+ */
+export function reDenominateMinor(
+  minorUnits: number,
+  fromCurrencyCode: string,
+  toCurrencyCode: string,
+): number {
+  if (!Number.isSafeInteger(minorUnits)) {
+    throw new MoneyError('INVALID_AMOUNT', 'Amount must be an integer');
+  }
+  const from = getCurrency(fromCurrencyCode);
+  const to = getCurrency(toCurrencyCode);
+  const exponentDelta = to.exponent - from.exponent;
+  if (exponentDelta === 0) return minorUnits;
+
+  if (exponentDelta > 0) {
+    const scaled = minorUnits * 10 ** exponentDelta;
+    if (!Number.isSafeInteger(scaled)) {
+      throw new MoneyError('OVERFLOW', 'Amount is too large after re-denominating');
+    }
+    return scaled;
+  }
+
+  const divisor = 10 ** -exponentDelta;
+  const sign = minorUnits < 0 ? -1 : 1;
+  return sign * Math.round(Math.abs(minorUnits) / divisor);
+}
+
 export function addMinor(first: number, second: number): number {
   assertSafeInteger(first);
   assertSafeInteger(second);

@@ -9,6 +9,7 @@ import {
   normalizeNumeralInput,
   parseAmount,
   ratioBasisPoints,
+  reDenominateMinor,
   subMinor,
   sumMinor,
 } from '../src';
@@ -31,6 +32,31 @@ describe('currencies', () => {
   it('rejects unknown codes and prototype keys', () => {
     expect(errorCodeOf(() => getCurrency('XXX'))).toBe('UNKNOWN_CURRENCY');
     expect(errorCodeOf(() => getCurrency('toString'))).toBe('UNKNOWN_CURRENCY');
+  });
+});
+
+describe('reDenominateMinor', () => {
+  it('keeps the numeric value across precisions', () => {
+    expect(reDenominateMinor(1250, 'LYD', 'USD')).toBe(125);
+    expect(reDenominateMinor(1250, 'LYD', 'JPY')).toBe(1);
+    expect(reDenominateMinor(1999, 'USD', 'LYD')).toBe(19990);
+    expect(reDenominateMinor(500, 'JPY', 'USD')).toBe(50000);
+    expect(reDenominateMinor(1250, 'LYD', 'LYD')).toBe(1250);
+  });
+
+  it('rounds half away from zero when precision is reduced', () => {
+    expect(reDenominateMinor(1234, 'LYD', 'USD')).toBe(123);
+    expect(reDenominateMinor(1235, 'LYD', 'USD')).toBe(124);
+    expect(reDenominateMinor(-1235, 'LYD', 'USD')).toBe(-124);
+    expect(reDenominateMinor(0, 'LYD', 'USD')).toBe(0);
+  });
+
+  it('rejects unknown currencies and unsafe results', () => {
+    expect(errorCodeOf(() => reDenominateMinor(1, 'LYD', 'XXX'))).toBe('UNKNOWN_CURRENCY');
+    expect(errorCodeOf(() => reDenominateMinor(1.5, 'LYD', 'USD'))).toBe('INVALID_AMOUNT');
+    expect(errorCodeOf(() => reDenominateMinor(Number.MAX_SAFE_INTEGER, 'JPY', 'LYD'))).toBe(
+      'OVERFLOW',
+    );
   });
 });
 

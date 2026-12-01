@@ -5,7 +5,7 @@
 Arabic-first, RTL-native personal expense tracker for Android (iOS later). **Local-first:** your data lives in a SQLite
 database on the phone; no account and no network are needed.
 
-> **Status:** the MVP is implemented and tested (187 automated tests), and it runs on an Android emulator. It has **not
+> **Status:** the MVP is implemented and tested (195 automated tests), and it runs on an Android emulator. It has **not
 > yet been run on a real device**. See [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) for exactly what is verified and what
 > is not.
 
@@ -19,6 +19,7 @@ database on the phone; no account and no network are needed.
 | Budgets    | Monthly and per-category budgets, warnings, history; month cycle can start on any day (e.g. salary day)                                 |
 | Reports    | Period navigation, income vs expenses, categories, daily and weekly spending, averages, budget performance                              |
 | Data       | Accounts, custom categories, CSV export, JSON backup and restore, delete-all                                                            |
+| Currency   | Pick the currency at setup and change it later from Settings without exchange rates; amounts are re-denominated and rounded if needed   |
 | Look       | Light and dark themes, Cairo Arabic typeface, Western or Arabic-Indic digits                                                            |
 
 ## Repository layout
@@ -53,6 +54,8 @@ emulator, or device, so those follow the standard path but are untested.
 6. API (binds to 127.0.0.1 only): `cp apps/api/.env.example apps/api/.env && npm run dev -w @mizan/api`
 7. Mobile app, from `apps/mobile`, with an emulator running or a phone connected over USB:
    `npx expo start --android`
+8. Browser preview (optional): `npx expo start --web`. Data is stored in browser storage; this is a
+   convenience target, not a replacement for the phone app.
 
 ## Troubleshooting
 

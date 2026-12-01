@@ -1,18 +1,20 @@
-import { getCurrency, localDateFromDate } from '@mizan/shared';
+import { CURRENCIES, getCurrency, localDateFromDate } from '@mizan/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '../../src/components/AppText';
 import { Button, SegmentedControl } from '../../src/components/Controls';
 import { Icon } from '../../src/components/Icon';
 import type { IconName } from '../../src/components/Icon';
 import { Card, Screen, SectionTitle } from '../../src/components/Layout';
+import { BottomSheet } from '../../src/components/Sheet';
 import { buildTransactionsCsv } from '../../src/data/services/csv';
 import type { DataLayer } from '../../src/data';
 import type { DigitStyle, ThemePreference, TransactionListItem } from '../../src/data/types';
 import { useRefreshAll } from '../../src/hooks/useAppQuery';
+import { confirmDialog, notify } from '../../src/logic/dialogs';
 import { describeError } from '../../src/logic/errorMessages';
 import { toDigitStyle } from '../../src/logic/labels';
 import { isRtl } from '../../src/platform';
@@ -37,14 +39,17 @@ export default function SettingsScreen() {
   const { data, settings, updateSettings, reloadSettings } = useApp();
   const queryClient = useQueryClient();
   const refreshAll = useRefreshAll();
+  const { colors } = useTheme();
   const [busy, setBusy] = useState<string | null>(null);
+  const [currencySheetOpen, setCurrencySheetOpen] = useState(false);
+  const currentCurrency = getCurrency(settings.mainCurrency);
 
   async function run(label: string, work: () => Promise<void>) {
     setBusy(label);
     try {
       await work();
     } catch (caught) {
-      Alert.alert('تعذر إتمام العملية', describeError(caught));
+      notify('تعذر إتمام العملية', describeError(caught));
     }
     setBusy(null);
   }
@@ -72,6 +77,41 @@ export default function SettingsScreen() {
         'application/json',
       );
     });
+
+  async function startCurrencyChange(code: string) {
+    if (code === settings.mainCurrency) {
+      setCurrencySheetOpen(false);
+      return;
+    }
+    const target = getCurrency(code);
+    const losesPrecision = target.exponent < currentCurrency.exponent;
+    setCurrencySheetOpen(false);
+    const accepted = await confirmDialog({
+      title: `تغيير العملة إلى ${target.nameAr}`,
+      message: losesPrecision
+        ? 'لن تُحوَّل المبالغ بأسعار صرف؛ ستبقى أرقامك كما هي وتُقرأ بالعملة الجديدة. ولأن العملة الجديدة لها خانات عشرية أقل، ستُقرَّب بعض المبالغ إلى أقرب قيمة.'
+        : 'لن تُحوَّل المبالغ بأسعار صرف؛ ستبقى أرقامك كما هي وتُقرأ بالعملة الجديدة. يمكنك تغييرها مرة أخرى في أي وقت.',
+      confirmLabel: 'تغيير العملة',
+    });
+    if (!accepted) return;
+
+    await run('currency', async () => {
+      const summary = await data.currency.change(code);
+      await reloadSettings();
+      await refreshAll();
+      notify(
+        'تم تغيير العملة',
+        [
+          `تم تحديث ${summary.transactions} معاملة و${summary.accounts} حساب إلى ${target.nameAr}.`,
+          summary.rounded > 0
+            ? `تم تقريب ${summary.rounded} مبلغ بسبب اختلاف الخانات العشرية.`
+            : null,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      );
+    });
+  }
 
   function restore() {
     Alert.alert(
@@ -148,12 +188,31 @@ export default function SettingsScreen() {
 
       <Card>
         <SectionTitle title="المالية" />
-        <View style={styles.between}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="تغيير العملة"
+          accessibilityState={{ disabled: busy !== null }}
+          disabled={busy !== null}
+          onPress={() => setCurrencySheetOpen(true)}
+          style={styles.between}
+        >
           <AppText>العملة</AppText>
-          <AppText weight="semibold">{`${getCurrency(settings.mainCurrency).nameAr} (${settings.mainCurrency})`}</AppText>
-        </View>
+          <View style={styles.currencyValue}>
+            {busy === 'currency' ? (
+              <ActivityIndicator color={colors.primary} />
+            ) : (
+              <>
+                <AppText weight="semibold">
+                  {`${currentCurrency.nameAr} (${settings.mainCurrency})`}
+                </AppText>
+                <Icon name="chevron-down" color={colors.textMuted} size={18} />
+              </>
+            )}
+          </View>
+        </Pressable>
         <AppText variant="caption" tone="muted">
-          لتغيير العملة احذف كل البيانات وأعد الإعداد من البداية.
+          يمكنك تغيير العملة في أي وقت دون تحويل أسعار صرف: تبقى أرقامك كما هي وتُقرأ بالعملة
+          الجديدة.
         </AppText>
         <View style={styles.between}>
           <AppText>يوم بداية الشهر المالي</AppText>
@@ -221,6 +280,46 @@ export default function SettingsScreen() {
           loading={busy === 'reset'}
         />
       </Card>
+
+      <BottomSheet
+        visible={currencySheetOpen}
+        title="اختر العملة"
+        onClose={() => setCurrencySheetOpen(false)}
+      >
+        {Object.values(CURRENCIES).map((currency) => {
+          const selected = currency.code === settings.mainCurrency;
+          return (
+            <Pressable
+              key={currency.code}
+              accessibilityRole="button"
+              accessibilityLabel={currency.nameAr}
+              accessibilityState={{ selected }}
+              onPress={() => startCurrencyChange(currency.code)}
+              style={[
+                styles.currencyRow,
+                {
+                  borderColor: selected ? colors.primary : colors.border,
+                  backgroundColor: selected ? colors.surfaceMuted : colors.surface,
+                },
+              ]}
+            >
+              <View style={styles.currencyText}>
+                <AppText weight="semibold">{currency.nameAr}</AppText>
+                <AppText variant="caption" tone="muted">
+                  {currency.exponent === 0
+                    ? `${currency.code} · بدون خانات عشرية`
+                    : `${currency.code} · ${currency.exponent} خانات عشرية`}
+                </AppText>
+              </View>
+              {selected ? <Icon name="checkmark-circle" color={colors.primary} /> : null}
+            </Pressable>
+          );
+        })}
+        <AppText variant="caption" tone="muted">
+          لا يوجد تحويل بأسعار صرف. إن كانت العملة الجديدة أقل خانات عشرية، فستُقرَّب المبالغ إلى أقرب
+          قيمة.
+        </AppText>
+      </BottomSheet>
 
       <AppText variant="caption" tone="muted" style={styles.center}>
         {`ميزان · الإصدار ${Constants.expoConfig?.version ?? ''}`}
@@ -290,5 +389,17 @@ const styles = StyleSheet.create({
   },
   link: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 },
   linkLabel: { flex: 1 },
+  currencyValue: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  currencyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    minHeight: 56,
+  },
+  currencyText: { flex: 1, gap: 2 },
   center: { textAlign: 'center' },
 });
