@@ -1,10 +1,13 @@
 # Mizan (ميزان)
 
+[العربية](README.md) · [Project plan](docs/PROJECT_PLAN.md) · [Architecture](docs/ARCHITECTURE.md)
+
 Arabic-first, RTL-native personal expense tracker for Android (iOS later). **Local-first:** your data lives in a SQLite
 database on the phone; no account and no network are needed.
 
-> **Status:** the MVP is implemented and tested in a Linux sandbox (186 automated tests), but it has **not yet been run on
-> a real device**. See [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) for exactly what is verified and what is not.
+> **Status:** the MVP is implemented and tested (187 automated tests), and it runs on an Android emulator. It has **not
+> yet been run on a real device**. See [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) for exactly what is verified and what
+> is not.
 
 ## What the app does
 

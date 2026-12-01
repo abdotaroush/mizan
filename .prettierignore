@@ -3,3 +3,4 @@ dist
 .expo
 coverage
 package-lock.json
+expo-env.d.ts
