@@ -1,5 +1,5 @@
-import { parseAmount } from '@mizan/shared';
-import type { BudgetProgress } from '@mizan/shared';
+import { parseAmount } from '../../../../packages/shared/src';
+import type { BudgetProgress } from '../../../../packages/shared/src';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '../../src/components/AppText';
